@@ -1190,13 +1190,17 @@ async function pushRefresh(force) {  // keep the server-side list current (follo
   try { const sub = await pushSub(); if (sub && Notification.permission === 'granted' && (force || Date.now() - store.get('pushPub', 0) > 6 * 3600e3)) await pushPublish(sub); } catch (e) {}
 }
 async function pushTest() {  // local notification now (permission + service worker), then a real server push within the hour
+  let step = 'start';
+  const T = (p, ms) => Promise.race([p, new Promise((_, rj) => setTimeout(() => rj(new Error('timed out after ' + ms / 1000 + 's')), ms))]);
   try {
-    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
-    if (!sub || Notification.permission !== 'granted') return toast('Turn notifications on first');
-    await reg.showNotification('The Insider House', {body: 'Test: this device can show notifications. A real push from the server follows within the hour.', icon: './static/icon-192.png', badge: './static/badge-96.png', tag: 'localtest'});
-    await pushPublish(sub, false, true);
-    toast('Test sent. A server push follows with the next refresh (within an hour).');
-  } catch (e) { toast('Test failed: ' + (e.message || e)); }
+    step = 'browser support'; if (!pushOK()) throw new Error('this browser has no push support');
+    step = 'notification permission'; if (Notification.permission !== 'granted') throw new Error('not allowed: Chrome → Site settings → Notifications → allow wajeehk.github.io, then tap Enable notifications');
+    step = 'service worker'; const reg = await T(navigator.serviceWorker.ready, 8000);
+    step = 'push subscription'; const sub = await reg.pushManager.getSubscription(); if (!sub) throw new Error('no subscription: tap Turn off then Enable notifications');
+    step = 'local notification'; await T(reg.showNotification('The Insider House', {body: 'Test: this device can show notifications. A real push from the server follows within the hour.', icon: './static/icon-192.png', badge: './static/badge-96.png', tag: 'localtest'}), 8000);
+    step = 'registering with the alert server'; await T(pushPublish(sub, false, true), 20000);
+    toast('Test shown ✓ and registered ✓. A server push follows with the next refresh (within an hour).');
+  } catch (e) { toast('Test failed at "' + step + '": ' + (e.message || e)); }
 }
 async function pushCard() {
   if (!pushOK()) return `<div class="card pushcard"><div class="pc-t"><b>Phone notifications</b><p>This browser can’t receive web notifications. On iPhone you need iOS 16.4+ and must add the app to your Home Screen first.</p></div></div>`;

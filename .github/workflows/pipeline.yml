@@ -13,6 +13,10 @@ on:
         description: "Check that every data source answers from GitHub's network"
         type: boolean
         default: false
+      test_push:
+        description: "Send a test notification to every stored push subscription and log the HTTP status"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths-ignore: ["README.md"]
@@ -134,6 +138,10 @@ jobs:
           echo "https://wajeehk.github.io/congress-trades/" > data/public_url.txt
           python pipeline/ci_refresh.py
 
+      - name: Test push to every stored subscription
+        if: inputs.test_push
+        run: python webpush.py test 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Build static site
         run: python pipeline/export_static.py _site
 
@@ -176,5 +184,32 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      - name: Wait for the Pages artifact to be visible
+        run: sleep 20
       - id: deploy
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before retrying a failed Pages deploy
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 90
+      - id: deploy_retry
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+  # Self-scheduling chain: GitHub's hourly cron fires only every 6-22 h on this repo and the box dispatcher is gone,
+  # so push registrations (kept only 12 h by the relay) were being missed. ~45 min after each run, dispatch the next
+  # one unless a newer run already exists, so parallel triggers converge to a single hourly chain.
+  chain:
+    needs: [guard, refresh-and-deploy]
+    if: always() && needs.guard.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: {actions: write}
+    steps:
+      - run: sleep 2700
+      - name: Dispatch next refresh unless a newer run exists
+        env: {GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}', ID: '${{ github.run_id }}'}
+        run: |
+          me=$(gh api repos/$R/actions/runs/$ID -q .created_at)
+          newer=$(gh api "repos/$R/actions/workflows/pipeline.yml/runs?per_page=10" -q "[.workflow_runs[]|select(.id!=$ID and .created_at>\"$me\")]|length")
+          if [ "$newer" = "0" ]; then gh workflow run pipeline.yml -R $R --ref main && echo dispatched; else echo "newer run exists ($newer)"; fi

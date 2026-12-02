@@ -63,7 +63,7 @@ def sync(meta_get, meta_set, note=print):
     except Exception as e:
         note(f"push: subscription sync failed: {e}")
         return None
-    subs, last, changed = _load(meta_get), None, 0
+    subs, last, changed, tests = _load(meta_get), None, 0, []
     for line in r.text.splitlines():
         try:
             m = json.loads(line)
@@ -88,6 +88,8 @@ def sync(meta_get, meta_set, note=print):
                         "unusual": b.get("unusual", True) is not False, "daily": b.get("daily", True) is not False,
                         "weekly": b.get("weekly", True) is not False, "ts": int(m["time"])}
             changed += 1
+            if b.get("test"):
+                tests.append(ep)
         except Exception:
             continue
     if len(subs) > MAX_SUBS:  # keep the most recently refreshed
@@ -97,6 +99,11 @@ def sync(meta_get, meta_set, note=print):
         meta_set("push_since", str(last))  # ntfy 'since' is inclusive-ish; re-merging is idempotent
     if changed:
         note(f"push: {changed} subscription update(s), {len(subs)} active")
+    if tests:  # "Send test notification" in the app: a real push back to that device
+        v = _vapid()
+        for ep in dict.fromkeys(tests):
+            if ep in subs and v is not None:
+                note(f"push: test to {_host(ep)} -> {deliver(subs[ep]['sub'], TEST, v)} (HTTP {LAST.get('code')})")
     return subs
 
 
@@ -145,15 +152,26 @@ def unusual_messages(evs):
     return out
 
 
+TEST = {"title": "The Insider House", "body": "Test notification: push is working on this device.", "url": APP_URL, "tag": "test"}
+LAST = {}
+
+
+def _host(ep):
+    return ep.split("/")[2] + "/…" + ep[-6:]
+
+
 def deliver(sub, payload, vapid):
-    """Returns 'ok', 'gone' (drop it) or an error string."""
+    """Returns 'ok', 'gone' (drop it) or an error string. LAST['code'] holds the push service's HTTP status."""
     from pywebpush import webpush, WebPushException
+    LAST["code"] = None
     try:
-        webpush(subscription_info=sub, data=json.dumps(payload)[:3500], vapid_private_key=vapid,
-                vapid_claims={"sub": CLAIM}, ttl=86400, timeout=20)
+        r = webpush(subscription_info=sub, data=json.dumps(payload)[:3500], vapid_private_key=vapid,
+                    vapid_claims={"sub": CLAIM}, ttl=86400, timeout=20)
+        LAST["code"] = getattr(r, "status_code", None)
         return "ok"
     except WebPushException as e:
         code = getattr(e.response, "status_code", None)
+        LAST["code"] = code
         return "gone" if code in (404, 410) else f"HTTP {code}: {str(e)[:120]}"
     except Exception as e:
         return str(e)[:160]
@@ -238,8 +256,16 @@ if __name__ == "__main__":  # python webpush.py test  -> test notification to ev
     sync(app.meta_get, app.meta_set)
     if sys.argv[1:] == ["test"]:
         subs, v = _load(app.meta_get), _vapid()
-        for ep, s in subs.items():
-            print(ep[:40], deliver(s["sub"], {"title": "The Insider House", "body": "Test notification: push is working.",
-                                              "url": APP_URL, "tag": "test"}, v))
+        print(f"{len(subs)} stored subscription(s); VAPID key {'present' if v else 'MISSING'}")
+        dead = []
+        for ep, s in sorted(subs.items(), key=lambda kv: -kv[1].get("ts", 0)):
+            res = deliver(s["sub"], TEST, v)
+            print(f"  {_host(ep)} last seen {time.strftime('%Y-%m-%d %H:%M', time.gmtime(s.get('ts', 0)))} UTC -> {res} (HTTP {LAST.get('code')})")
+            if res == "gone":
+                dead.append(ep)
+        if dead:
+            for ep in dead:
+                subs.pop(ep, None)
+            app.meta_set("push_subs", json.dumps(subs))
     else:
         print(len(_load(app.meta_get)), "subscriptions")

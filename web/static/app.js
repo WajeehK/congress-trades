@@ -1162,8 +1162,8 @@ const PUSH_TOPIC = 'https://ntfy.sh/bh-subs-0ddc01105a955b4f';
 const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushSub() { if (!pushOK()) return null; const r = await navigator.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; }
-async function pushPublish(sub, off) {
-  const body = {v: 1, sub: sub.toJSON(), all: store.get('pushAll', true), daily: store.get('pushDaily', true), weekly: store.get('pushWeekly', true), follows: following(), watch: store.get('watch', []), unusual: store.get('pushUnusual', true), off: !!off};
+async function pushPublish(sub, off, test) {
+  const body = {v: 1, test: !!test, sub: sub.toJSON(), all: store.get('pushAll', true), daily: store.get('pushDaily', true), weekly: store.get('pushWeekly', true), follows: following(), watch: store.get('watch', []), unusual: store.get('pushUnusual', true), off: !!off};
   const r = await fetch(PUSH_TOPIC, {method: 'POST', body: JSON.stringify(body)});
   if (!r.ok) throw new Error('register ' + r.status);
   store.set('pushPub', Date.now());
@@ -1187,7 +1187,16 @@ async function pushDisable() {
   toast('Notifications off'); renderAlerts();
 }
 async function pushRefresh(force) {  // keep the server-side list current (follows changed, or daily heartbeat)
-  try { const sub = await pushSub(); if (sub && Notification.permission === 'granted' && (force || Date.now() - store.get('pushPub', 0) > 20 * 3600e3)) await pushPublish(sub); } catch (e) {}
+  try { const sub = await pushSub(); if (sub && Notification.permission === 'granted' && (force || Date.now() - store.get('pushPub', 0) > 6 * 3600e3)) await pushPublish(sub); } catch (e) {}
+}
+async function pushTest() {  // local notification now (permission + service worker), then a real server push within the hour
+  try {
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (!sub || Notification.permission !== 'granted') return toast('Turn notifications on first');
+    await reg.showNotification('The Insider House', {body: 'Test: this device can show notifications. A real push from the server follows within the hour.', icon: './static/icon-192.png', badge: './static/badge-96.png', tag: 'localtest'});
+    await pushPublish(sub, false, true);
+    toast('Test sent. A server push follows with the next refresh (within an hour).');
+  } catch (e) { toast('Test failed: ' + (e.message || e)); }
 }
 async function pushCard() {
   if (!pushOK()) return `<div class="card pushcard"><div class="pc-t"><b>Phone notifications</b><p>This browser can’t receive web notifications. On iPhone you need iOS 16.4+ and must add the app to your Home Screen first.</p></div></div>`;
@@ -1202,7 +1211,7 @@ async function pushCard() {
     <label class="pc-row"><span>Unusual activity<small class="mute">Clusters of 3+ buyers and $250K+ trades</small></span><input type="checkbox" id="pushUnusual" ${store.get('pushUnusual', true) ? 'checked' : ''}></label>
     <div class="pc-row"><span>People you follow</span><span class="mute">${n} ${n === 1 ? 'person' : 'people'} · tap the bell on a politician</span></div>
     <div class="pc-row"><span>Watchlist</span><span class="mute">${watching().length} ticker${watching().length === 1 ? '' : 's'} · tap the star on a stock</span></div>
-    <div class="pc-btns"><button class="chip-btn" id="pushOff">Turn off</button></div></div>`;
+    <div class="pc-btns"><button class="chip-btn" id="pushTest">Send test notification</button><button class="chip-btn" id="pushOff">Turn off</button></div></div>`;
 }
 async function renderAlerts() {
   const s = statusData || {};
@@ -1276,6 +1285,7 @@ async function renderAlerts() {
   $$('[data-unwatch]').forEach(b => b.onclick = e => { e.stopPropagation(); setWatch(b.dataset.unwatch, false); renderAlerts(); });
   if ($('#pushOn')) $('#pushOn').onclick = pushEnable;
   if ($('#pushOff')) $('#pushOff').onclick = pushDisable;
+  if ($('#pushTest')) $('#pushTest').onclick = pushTest;
   if ($('#pushAll')) $('#pushAll').onchange = e => { store.set('pushAll', e.target.checked); pushRefresh(true); renderAlerts(); };
   ['Daily', 'Weekly'].forEach(k => { if ($('#push' + k)) $('#push' + k).onchange = e => { store.set('push' + k, e.target.checked); pushRefresh(true); }; });
   if ($('#pushUnusual')) $('#pushUnusual').onchange = e => { store.set('pushUnusual', e.target.checked); pushRefresh(true); };

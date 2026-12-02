@@ -27,9 +27,6 @@ permissions:
   id-token: write
   actions: write    # keep the hourly schedule enabled (GitHub disables crons after 60 idle days)
 
-concurrency:
-  group: pipeline
-  cancel-in-progress: false
 
 jobs:
   # A late cron run right after a box-dispatched run would only redo the same work: skip it.
@@ -55,6 +52,9 @@ jobs:
     if: needs.guard.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    concurrency:   # job-level, so the sleeping chain job never blocks the next refresh
+      group: pipeline-refresh
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}

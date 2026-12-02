@@ -1,80 +1,103 @@
 # The Insider House
 
-Stock trades disclosed by members of Congress and the President, rebuilt into estimated portfolios.
-**Live site:** https://wajeehk.github.io/congress-trades/ (installable as a PWA)
+**They write the laws. Then they trade on them.**
+
+A live tracker of stock trades and holdings that US officials, company insiders and major funds have to disclose — rebuilt into estimated portfolios, with prices and alerts.
+
+[![Live site](https://img.shields.io/badge/live-The%20Insider%20House-b3121b?style=flat-square)](https://wajeehk.github.io/congress-trades/)
+[![Refresh and deploy](https://github.com/WajeehK/congress-trades/actions/workflows/pipeline.yml/badge.svg)](https://github.com/WajeehK/congress-trades/actions/workflows/pipeline.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg?style=flat-square)](LICENSE)
+
+**[Open the live app](https://wajeehk.github.io/congress-trades/)** · installable as a Progressive Web App
+
+<p align="center">
+  <img src="docs/screenshots/home-desktop.jpg" alt="The Insider House home screen on desktop" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home-mobile.jpg" alt="Home on a phone" width="24%">
+  <img src="docs/screenshots/trades-mobile.jpg" alt="Trades feed on a phone" width="24%">
+  <img src="docs/screenshots/people-mobile.jpg" alt="People and scoreboard on a phone" width="24%">
+  <img src="docs/screenshots/burry-mobile.jpg" alt="Michael Burry / Scion 13F page on a phone" width="24%">
+</p>
+
+## Features
+
+- **Disclosed trades in one feed** — US House and Senate periodic transaction reports, White House and Cabinet OGE filings, SEC Form 4 insider trades, and SEC 13F fund holdings, with filters for chamber or category, buys and sells, party, date range and asset, plus search by company, ticker, person or fund.
+- **Estimated portfolios** — holdings and period returns rebuilt from public disclosures and Yahoo Finance prices (estimates, not official account statements). A scoreboard compares parties and chambers; people can be starred and sorted by portfolio, return, trade count or volume.
+- **Home briefings** — most-bought names, hidden gems, unusual activity, recent trades, estimated portfolios and top performers, plus hero figures such as late congressional filings.
+- **Person and fund pages** — holdings, disclosure delay, follow-for-alerts, a “mirror” calculator that sizes a copy of the top holdings, and (for Michael Burry) public X posts in which he states a position. Stock pages show who has been trading a ticker.
+- **Corporate insiders** — official Form 4 / 4-A open-market buys and sells by officers, directors and 10% owners of a mega-cap watchlist (Apple, Microsoft, NVIDIA, Amazon, Alphabet, Meta, Tesla, AMD, Netflix, Oracle, Broadcom and JPMorgan). Awards, option exercises and derivatives are skipped.
+- **Institutional 13Fs** — US-listed long holdings for a short roster: Saudi Arabia’s Public Investment Fund (PIF), Norges Bank, Mubadala, Temasek, Berkshire Hathaway, Pershing Square and Scion Asset Management (Michael Burry). Quarter-over-quarter *inferred* changes may appear in the feed and are clearly labelled; they are not disclosed tickets and never send alerts. A 13F is a delayed, long-only snapshot of US-listed Section 13(f) securities — not a complete portfolio, and not anyone’s personal account. PIF’s filing is the fund’s US 13F, not Mohammed bin Salman’s personal account.
+- **News** — latest market headlines via [FinancialJuice](https://www.financialjuice.com).
+- **Web Push alerts** — follow people or hear about new trades on the installed PWA. Settings include a “Send test notification” button, plus optional daily and weekly recap notifications (around 18:00 UK time; weekly on Sundays). Large-only Form 4 alerts are $1M+; backfilled history does not alert.
+- **Installable PWA** — standalone display, service worker (app shell cache-first; data JSON network-first with an offline fallback), dark / light / system theme and accent colours.
 
 ## How it works
-- `.github/workflows/pipeline.yml` runs **every hour** (and on push / manual dispatch):
-  1. restores the SQLite state (`state/trades.db`: trades, filings, parsed OCR results, Yahoo price cache) from the Actions cache, or from the AES-encrypted backup on the `state` branch if the cache was evicted;
-  2. `pipeline/ci_refresh.py` fetches new House Clerk PTRs, Senate trades (Bargo API), OGE 278-T filings (the President), SEC Form 4 insider trades, SEC 13F fund holdings, and Yahoo Finance prices, incrementally;
-  3. sends native Web Push alerts for genuinely new trades (see below);
-  4. `pipeline/export_static.py` writes pre-generated JSON (`data/*.json`) plus the frontend in `web/` to `_site`, which is deployed to GitHub Pages.
-- The frontend (`web/`) is the same app as the server version; `web/static/data.js` emulates the API in the browser, so filtering, sorting, estimated prices, portfolios, Mirror and the Alerts tab all run client-side.
 
-## Senate relay (box)
-Bargo answers GitHub Actions IPs with HTTP 403, so Senate trades come from the self-hosted box:
-`box/senate_feed.sh loop` reads the box server's latest Bargo dump each hour, encrypts it with `STATE_KEY`
-and force-pushes it to the `senate-feed` branch; the workflow decrypts and ingests it. If the box is off,
-House, OGE and prices keep updating; Senate pauses until the box is back.
+GitHub Actions (`.github/workflows/pipeline.yml`) runs about every hour (and on push / manual dispatch):
 
-The relay is also the scheduler: GitHub's hourly cron is often late or skipped for hours, so the relay checks every
-10 minutes (:07, :17, ...) and runs `gh workflow run pipeline.yml` right after pushing a new Senate feed, and once per
-UTC hour at ~:07 otherwise (skipped if a run is already queued or one started in the last 30 min). The cron stays as a
-backup; its `guard` job skips the run if another run succeeded or is running within the last 40 minutes, and the
-`pipeline` concurrency group serialises everything.
+1. Restores SQLite state (`state/trades.db` — trades, filings, parsed OCR, price cache) from the Actions cache, or from an encrypted backup on the `state` branch if the cache was evicted.
+2. `pipeline/ci_refresh.py` incrementally fetches new House Clerk PTRs, Senate trades, OGE 278-T / 278e filings, SEC Form 4, SEC 13F holdings and Yahoo Finance prices.
+3. Sends native Web Push for genuinely new trades (VAPID). A self-hosted relay and the workflow coordinate so only one sender is active.
+4. `pipeline/export_static.py` writes JSON plus the `web/` frontend to `_site`, which is deployed to GitHub Pages.
 
-Health check: `ps -fp $(cat /workspace/ct-build/box-feed/senate_feed.pid)` should show `senate_feed.sh loop`, and
-`senate_feed.log` should have a line at least every 10 minutes plus a `dispatched` / `skipped` line every hour.
-Restart (only that PID): `cd /workspace/ct-build/box-feed && kill <pid>; nohup setsid ./senate_feed.sh loop >> senate_feed.log 2>&1 < /dev/null &`.
-The hourly slot and last feed hash live in `last_hourly` / `last.sha`, so a restart neither double-dispatches nor re-pushes.
+The published site is fully static. `web/static/data.js` emulates the API in the browser, so filtering, sorting, estimated prices, portfolios, Mirror and Settings all run client-side.
 
-## Alerts (native Web Push)
-Alerts go straight to the installed PWA (Alerts tab > Enable notifications); the ntfy alert topics were retired on 2026-10-22.
-- Subscriptions: the app posts its PushSubscription (plus "all trades" flag and follow list) to the internal ntfy.sh topic in
-  `webpush.py` (`SUB_TOPIC`), used only as a free, account-less registration inbox. Every refresh (Actions and box) merges it
-  into the `meta.push_subs` row of its own DB. The app re-posts at least every 20 h and on follow changes.
-- Sending: `webpush.send()` from `app.notify()`; VAPID private key = Actions secret `VAPID_PRIVATE_KEY` / box `data/vapid_private.pem` (600).
-  404/410 responses drop the subscription. Check: `python webpush.py` prints the number of stored subscriptions.
+Newest Senate trades also come from [Bargo](https://www.bargo.ai/free-apis/congress), because that API blocks GitHub Actions IPs; a relay publishes an encrypted feed the workflow decrypts and ingests. The Senate’s own eFD site is read as well (including a rolling backfill of e-filed PTRs). If the relay is down, House, OGE, Form 4, 13F and prices keep updating. Scanned House PTRs are OCR’d (Tesseract) and parsed into trades.
 
-Exactly one sender at a time. `NTFY_SENDER` (repository variable, name kept for compatibility):
-- `auto` (default): the workflow sends only if the self-hosted server at `BOX_STATUS_URL` (secret) is down or hasn't refreshed for 3 hours;
-- `actions`: the workflow always sends (use this once the self-hosted server is retired);
-- `box`: the workflow never sends.
+GitHub’s hourly cron is often late, so a relay also dispatches the workflow on a steady hourly cadence. The cron job remains as a backup and skips itself when another run is already in progress.
 
-## Data coverage
-- **Senate (eFD):** `senate_efd.py` reads the Senate's own eFD site (agreement form + CSRF, PTR search, e-filed PTR
-  tables). It runs in Actions (the site returns HTTP 403 to the box); first a 2-year backfill spread over runs
-  (`EFD_MAX_REPORTS` reports per run, `EFD_DELAY` s between requests, each report fetched once), then a 45-day rescan
-  per run. Paper PTRs are listed as `paper` filings (not parsed yet). Bargo rows the eFD data covers are dropped and
-  skipped on re-ingest, so a trade never alerts twice. The box server mirrors the published eFD rows.
-- **Scanned House PTRs:** `box/house_ocr_box.py` (box, tesseract) finds the form grid, OCRs the owner/asset/date cells
-  and measures the ticks in the type and amount boxes; the result is committed in `house_ocr/`, and
-  `house_scan_parser.py` turns it into trades (lenient dates, neighbour-date inference). New scans are OCR'd in Actions
-  (`HOUSE_OCR_MAX` per run) into the state cache.
-- **Vice President and Cabinet:** `exec_oge.py` lists their 278-T and 278e reports from OGE's PAS index API and parses
-  the Integrity.gov tables (scans fall back to the OCR path).
-- **Corporate insiders:** `form4.py` reads official SEC Form 4 / 4-A XML for a mega-cap issuer watchlist and keeps
-  officer, director and 10% owner open-market buys (P) and sells (S) only.
-- **Funds / institutions:** `sec13f.py` reads official SEC 13F-HR information tables for a short roster (PIF, Norges,
-  Mubadala, Temasek, Berkshire Hathaway, Pershing Square). Holdings are shown on the fund's page; the trades feed may
-  include clearly labelled quarter-over-quarter *inferred* changes, not disclosed tickets.
-- Backfilled rows (first eFD backfill, first Cabinet pass, first Form 4 / 13F pass, OCR of already-listed scans) never send alerts.
-  Insider push alerts are large-only ($1M+); 13F inferred changes never send alerts.
+## Data sources
 
-## Data sources and attribution
-- U.S. House Clerk financial disclosures (public domain)
-- U.S. Office of Government Ethics, OGE Form 278-T and 278e (public domain)
-- U.S. Senate eFD periodic transaction reports (public record)
-- **Senate trades via [Bargo](https://www.bargo.ai/free-apis/congress)** under its API terms. This site publishes only processed fields
-  (politician, ticker, side, dates, amount range, our price estimates) for trades disclosed in the last 100 days,
-  with visible credit to Bargo. Raw Bargo records are never committed or published; they live only in the encrypted state.
-  Set the repository variable `PUBLISH_SENATE=0` to hide Senate trades entirely.
-- SEC EDGAR Form 4 / 4-A (corporate insider transactions) and Form 13F-HR (institutional holdings), retrieved with a
-  declared User-Agent under the SEC's fair-access rate limit. Form 4 is usually 0–2 business days old. Form 13F is a
-  delayed, long-only snapshot of US-listed Section 13(f) securities (no shorts, most private or non-US assets, or actual
-  trade tickets), filed up to 45 days after quarter-end. The Public Investment Fund 13F is the fund's US filing, not
-  Mohammed bin Salman's personal account, and not PIF's complete portfolio.
-- Prices: Yahoo Finance chart data (estimates only; not investment advice).
+- US House Clerk financial disclosures (public domain)
+- US Senate eFD periodic transaction reports (public record)
+- Newest Senate trades via [Bargo](https://www.bargo.ai/free-apis/congress), under its API terms — only processed fields (politician, ticker, side, dates, amount range, our price estimates) for trades disclosed in the last 100 days, with visible credit to Bargo. Raw Bargo records are never committed or published.
+- US Office of Government Ethics, OGE Form 278-T and 278e (public domain), including the President, Vice President and Cabinet
+- SEC EDGAR Form 4 / 4-A and Form 13F-HR, retrieved with a declared User-Agent under the SEC’s fair-access rate limit. Form 4 is usually 0–2 business days old. Form 13F can be filed up to 45 days after quarter-end.
+- Prices from Yahoo Finance chart data (estimates only)
+- Public posts from Michael Burry’s official X account, `@michaeljburry`, and only posts that actually state a position (not a complete book)
 
-## Local server version
-`app.py` is the FastAPI server (`uvicorn app:app`) that the static build is generated from.
+## Tech stack
+
+Python 3, FastAPI / Uvicorn (local server and the source of the static build), vanilla JavaScript and CSS, SQLite, GitHub Actions, GitHub Pages, Web Push (VAPID, pywebpush), a service worker and web app manifest. Scanned House filings use Tesseract OCR and Poppler (`pdftotext`).
+
+## Install as a PWA
+
+1. Open [https://wajeehk.github.io/congress-trades/](https://wajeehk.github.io/congress-trades/) in Chrome, Edge or Safari (or the Android/iOS browser you use).
+2. On Android Chrome, use **Add to Home screen** (or the install icon in the address bar). On iPhone / iPad, share the page and choose **Add to Home Screen**.
+3. Open the installed app, go to **Settings**, and enable notifications if you want alerts. Use **Send test notification** to confirm they arrive on that device.
+
+## Local development
+
+The live database and generated `data/` JSON are not in this repository (see `.gitignore`). The production app is the static site the pipeline deploys.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+- **Local API / UI:** if you have a SQLite state file, set `DB_PATH` and run `uvicorn app:app --reload`.
+- **Static export:** after a refresh, `python pipeline/export_static.py` writes the frontend and JSON to `_site/`, which you can serve with any static file server.
+- **Source probe:** `.github/workflows/probe.yml` can be run manually to check whether GitHub’s runners can reach each upstream site, without deploying.
+
+## Project structure
+
+```
+.github/workflows/   pipeline.yml (refresh + Pages deploy), probe.yml
+pipeline/            ci_refresh.py, export_static.py, OCR / eFD helpers
+web/                 static PWA (index.html, app.js, style, icons, sw.js)
+box/                 Senate-feed relay used in production
+house_ocr/           cached OCR for scanned House PTRs
+*.py                 parsers: House PTR, Senate eFD, OGE, Form 4, 13F, portfolios
+webpush.py           Web Push subscriptions and sending
+```
+
+## Disclaimer
+
+Estimates are built from public disclosures and market prices. Amounts on congressional forms are ranges, not exact tickets; portfolios and returns are reconstructions, not official statements. This is not investment advice, not a recommendation to buy or sell anything, and not a claim that any individual broke the law. Always read the original filing.
+
+## License
+
+[MIT](LICENSE) © 2026 Wajeeh Khurram

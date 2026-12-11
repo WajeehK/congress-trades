@@ -166,7 +166,8 @@ def deliver(sub, payload, vapid):
     LAST["code"] = None
     try:
         r = webpush(subscription_info=sub, data=json.dumps(payload)[:3500], vapid_private_key=vapid,
-                    vapid_claims={"sub": CLAIM}, ttl=86400, timeout=20)
+                    vapid_claims={"sub": CLAIM}, ttl=86400, timeout=20,
+                    headers={"Urgency": "high"})  # high urgency: Android delivers it through Doze right away
         LAST["code"] = getattr(r, "status_code", None)
         return "ok"
     except WebPushException as e:

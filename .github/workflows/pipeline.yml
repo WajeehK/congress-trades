@@ -201,7 +201,7 @@ jobs:
   # one unless a newer run already exists, so parallel triggers converge to a single hourly chain.
   chain:
     needs: [guard, refresh-and-deploy]
-    if: always() && needs.guard.outputs.run == 'true'
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions: {actions: write}

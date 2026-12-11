@@ -12,11 +12,9 @@
    these helpers under the legacy sheet. */
 @layer utilities {
   .lg-hide { display: none !important; }
-  .lg-tabs { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
-  .lg-tabs::-webkit-scrollbar { display: none; }
-  /* phones: the six-way category row runs edge to edge so Insiders and Funds stay on screen */
-  @media (max-width: 860px) { .controls > .lg-tabs { margin-inline: -12px; max-width: none; justify-content: safe center; } }
-  .lg-sel { display: inline-flex; flex: none; }
+  /* no overflow here: a scroll box would clip the lens where it swells past the tabs */
+  .lg-tabs { display: flex; max-width: 100%; }
+  .lg-sel { display: flex; flex: none; position: relative; }
   .lg-switch { display: inline-flex; flex: none; align-items: center; }
   .lg-top { display: inline-flex; flex: none; }
 }

@@ -6,9 +6,10 @@
 import './index.css'
 
 import { useEffect, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { ArrowUpDownIcon, FilterResetIcon, Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons'
+import { Moon02Icon, Sun03Icon } from '@hugeicons/core-free-icons'
 
 import { GlassButton, GlassTabs } from '@/components/liquid-glass'
 import { GlassSelect } from '@/components/liquid-glass/glass-select'
@@ -32,19 +33,49 @@ function useLive<T extends string | boolean | null>(target: Node, read: () => T,
   return v
 }
 
-/** Puts a host element after `el`, hides `el`, and keeps the host hidden whenever the app hides `el`. */
-function mountAfter(el: Element | null, cls: string, node: (el: HTMLElement) => ReactNode): Root | null {
-  if (!el) return null
-  const host = document.createElement('div')
-  host.className = cls
-  el.after(host)
-  el.classList.add('lg-hide')
-  const mirror = () => { host.hidden = (el as HTMLElement).hidden }
-  new MutationObserver(mirror).observe(el, { attributes: true, attributeFilter: ['hidden'] })
-  mirror()
-  const root = createRoot(host)
-  root.render(node(el as HTMLElement))
-  return root
+/* Glass only exists while the user can see it. Each slot stands for one native control: while the control
+   is on screen (its view is open and the app has not hidden it) the glass is mounted and the native control
+   is hidden; when the view closes, the glass is unmounted and its canvases go with it. This keeps the
+   number of live glass canvases to the handful on the current screen, and a control is never mounted into a
+   display:none view, where it would measure 0x0. */
+type Slot = {
+  el: HTMLElement
+  cls: string
+  render: (el: HTMLElement) => ReactNode
+  when?: () => boolean
+  place?: (host: HTMLElement, el: HTMLElement) => void
+  host?: HTMLElement
+  root?: Root
+}
+const slots: Slot[] = []
+function slot(el: Element | null, cls: string, render: (el: HTMLElement) => ReactNode, opts: Pick<Slot, 'when' | 'place'> = {}) {
+  if (el) slots.push({ el: el as HTMLElement, cls, render, ...opts })
+}
+const onScreen = (el: HTMLElement) => el.isConnected && !el.hidden && !el.parentElement?.closest('[hidden]')
+
+function syncSlots() {
+  for (const s of slots) {
+    const want = onScreen(s.el) && (s.when ? s.when() : true)
+    if (want && !s.root) {
+      const host = document.createElement('div')
+      host.className = s.cls
+      if (s.place) s.place(host, s.el)
+      else s.el.after(host)
+      const root = createRoot(host)
+      // synchronous, so the native control and its glass swap within one frame (no flash, no layout shift)
+      flushSync(() => root.render(s.render(s.el)))
+      s.el.classList.add('lg-hide')
+      s.host = host
+      s.root = root
+    } else if (!want && s.root) {
+      s.root.unmount()
+      s.host?.remove()
+      s.el.classList.remove('lg-hide')
+      s.root = undefined
+      s.host = undefined
+    }
+  }
+  syncSwitches()
 }
 
 // ---------------------------------------------------------------- pill groups → GlassTabs / GlassSelect
@@ -72,11 +103,6 @@ function PillTabs({ group, label, size }: { group: HTMLElement; label: string; s
   return <GlassTabs aria-label={label} size={fit} value={value} onValueChange={(v) => choosePill(group, v)} options={options} />
 }
 
-function PillSelect({ group, label, className }: { group: HTMLElement; label: string; className: string }) {
-  const value = useLive(group, () => pickedPill(group))
-  return <GlassSelect label={label} className={className} value={value} onValueChange={(v) => choosePill(group, v)} options={pillOptions(group)} />
-}
-
 // ---------------------------------------------------------------- native <select> → GlassSelect
 function NativeSelect({ select, label, className }: { select: HTMLSelectElement; label: string; className: string }) {
   const value = useLive(select, () => enc(select.value))
@@ -91,18 +117,7 @@ function NativeSelect({ select, label, className }: { select: HTMLSelectElement;
   )
 }
 
-// ---------------------------------------------------------------- buttons that stand for a native button
-function MirrorButton({ button, icon, size, label }: { button: HTMLElement; icon: ReactNode; size: 'md' | 'lg'; label?: boolean }) {
-  const text = useLive(button, () => (button.textContent || '').trim())
-  return (
-    <GlassButton material="tinted" size={size} icon={icon} iconPosition="start" aria-label={label ? undefined : button.getAttribute('aria-label') || text}
-      className={`bg-white text-neutral-900 dark:bg-neutral-800 dark:text-white ${label ? '' : (size === 'md' ? 'w-10 !px-0' : 'w-12 !px-0')}`}
-      onClick={() => button.click()}>
-      {label ? text : null}
-    </GlassButton>
-  )
-}
-
+// ---------------------------------------------------------------- top bar buttons
 function ThemeButton({ button }: { button: HTMLElement }) {
   const dark = useLive(document.documentElement, () => document.documentElement.dataset.theme === 'dark', { attributes: true, attributeFilter: ['data-theme'] })
   return (
@@ -133,16 +148,22 @@ function CheckSwitch({ input }: { input: HTMLInputElement }) {
 }
 
 const switches = new Map<HTMLInputElement, Root>()
-function mountSwitches() {
-  for (const [input, root] of switches) if (!input.isConnected) { root.unmount(); switches.delete(input) }
+function syncSwitches() {
+  for (const [input, root] of switches) {
+    if (input.isConnected && onScreen(input.closest('label') as HTMLElement)) continue
+    root.unmount()
+    input.nextElementSibling?.classList.contains('lg-switch') && input.nextElementSibling.remove()
+    input.classList.remove('lg-hide')
+    switches.delete(input)
+  }
   document.querySelectorAll<HTMLInputElement>('#v-alerts label.pc-row > input[type=checkbox], #sheetBody label.pc-row > input[type=checkbox]').forEach((input) => {
-    if (switches.has(input)) return
+    if (switches.has(input) || !onScreen(input.closest('label') as HTMLElement)) return
     const host = document.createElement('span')
     host.className = 'lg-switch'
     input.after(host)
     input.classList.add('lg-hide')
     const root = createRoot(host)
-    root.render(<CheckSwitch input={input} />)
+    flushSync(() => root.render(<CheckSwitch input={input} />))
     switches.set(input, root)
   })
 }
@@ -150,34 +171,34 @@ function mountSwitches() {
 // ---------------------------------------------------------------- toasts
 declare global { interface Window { InsiderGlass?: { toast: (msg: string) => void } } }
 
+const WIDE_ENOUGH = '(min-width: 440px)'  // six categories fit as one glass row from here; below, the app's own wrapping pills stay
+
 function boot() {
   const toastHost = document.createElement('div')
   document.body.append(toastHost)
-  createRoot(toastHost).render(<GlassToaster title="Notifications" />)
+  // gather={false}: toasts here follow taps (star, watch, copy), so the page does not lean in for each one
+  createRoot(toastHost).render(<GlassToaster title="Notifications" gather={false} />)
   window.InsiderGlass = { toast: (msg: string) => { toast(msg) } }
 
-  const tabs: [string, string, 'sm' | 'md'][] = [
-    ['chamberSeg', 'Category', 'md'], ['polChamber', 'Category', 'md'], ['sideSeg', 'Buys or sells', 'md'],
+  const wide = () => matchMedia(WIDE_ENOUGH).matches
+  const tabs: [string, string, 'sm' | 'md', (() => boolean)?][] = [
+    ['chamberSeg', 'Category', 'md', wide], ['polChamber', 'Category', 'md', wide], ['sideSeg', 'Buys or sells', 'md'],
     ['mbPills', 'Most bought window', 'sm'], ['mbPills2', 'Most bought window', 'md'], ['perfPills', 'Top performers period', 'sm'],
     ['lbPills', 'Scoreboard period', 'sm'], ['polPeriod', 'Return period', 'md'], ['unWin', 'Unusual activity window', 'md'],
   ]
-  for (const [id, label, size] of tabs) mountAfter(document.getElementById(id), 'lg-tabs', (g) => <PillTabs group={g} label={label} size={size} />)
-  mountAfter(document.getElementById('rangeSeg'), 'lg-sel', (g) => <PillSelect group={g} label="Date range" className="!w-36" />)
-  mountAfter(document.getElementById('polSort'), 'lg-sel', (g) => <PillSelect group={g} label="Sort people by" className="!w-44" />)
+  for (const [id, label, size, when] of tabs) slot(document.getElementById(id), 'lg-tabs', (g) => <PillTabs group={g} label={label} size={size} />, { when })
 
-  const selects: [string, string, string][] = [['sort', 'Sort', '!w-52'], ['dateField', 'Dates', '!w-36'], ['assetSel', 'Assets', '!w-44'], ['party', 'Party', '!w-36']]
-  for (const [id, label, w] of selects) {
-    const s = document.getElementById(id) as HTMLSelectElement | null
-    if (s) mountAfter(s.closest('label.sel'), 'lg-sel', () => <NativeSelect select={s} label={label} className={w} />)
-  }
-  mountAfter(document.getElementById('reset'), 'lg-top', (b) => <MirrorButton button={b} size="lg" label icon={<HugeiconsIcon icon={FilterResetIcon} />} />)
-  mountAfter(document.getElementById('polDir'), 'lg-top', (b) => <MirrorButton button={b} size="lg" label icon={<HugeiconsIcon icon={ArrowUpDownIcon} />} />)
-  mountAfter(document.getElementById('themeBtn'), 'lg-top', (b) => <ThemeButton button={b} />)
-  mountAfter(document.getElementById('live'), 'lg-top', (b) => <LiveButton button={b} />)
+  // Sort gets its own 48px row above the other filters, which stay the app's compact native selects.
+  const sort = document.getElementById('sort') as HTMLSelectElement | null
+  if (sort) slot(sort.closest('label.sel'), 'lg-sel', () => <NativeSelect select={sort} label="Sort" className="!w-56" />,
+    { place: (host, el) => (el.closest('.scroller') ?? el).before(host) })
 
-  mountSwitches()
-  const mo = new MutationObserver(mountSwitches)
-  for (const id of ['v-alerts', 'sheetBody']) { const el = document.getElementById(id); if (el) mo.observe(el, { childList: true, subtree: true }) }
+  slot(document.getElementById('themeBtn'), 'lg-top', (b) => <ThemeButton button={b} />)
+  slot(document.getElementById('live'), 'lg-top', (b) => <LiveButton button={b} />)
+
+  syncSlots()
+  new MutationObserver(syncSlots).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'], childList: true })
+  matchMedia(WIDE_ENOUGH).addEventListener('change', syncSlots)
   document.documentElement.dataset.glass = '1'
 }
 

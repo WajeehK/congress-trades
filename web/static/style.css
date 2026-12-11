@@ -838,3 +838,41 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;ba
 .xrow .xtag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:var(--bg2);font-family:var(--mono);font-size:11px;font-weight:500}
 .xrow .xsrc{font-family:var(--mono);font-size:11px;color:var(--mute)}
 .xrow .xgo{align-self:center;color:var(--brand-ink);font-size:13.5px;font-weight:500;white-space:nowrap}
+
+/* ---------- v7 rounded-square: every surface is a soft-cornered card or tile ---------- */
+:root{--r-sm:10px;--r-md:14px;--r:14px;--r-lg:18px;--r-xl:22px}
+/* lists and grids become panels */
+.tlist,.pgrid,.nlist,.hlist,.flist{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);padding:4px 16px;overflow:hidden}
+.tlist.card,.hlist.card,.flist.card{border-radius:var(--r-lg)}
+.pgrid:empty,.tlist:empty{display:none}
+.trow:last-child,.mbrow:last-child,.unrow:last-child,.hrow:last-child,.pcard:last-child,.pcard-wrap:last-child,.nrow:last-child{border-bottom:0}
+.unrow:first-child{border-top:0}
+.nlist{border-top:1px solid var(--line)}
+/* KPI and hero figures as tiles */
+.kpis{gap:10px;border:0;margin-bottom:var(--s5)}
+.kpi,.kpi:nth-child(n){padding:14px 16px;border:1px solid var(--line)!important;border-radius:var(--r-md);background:var(--card)}
+.hero-cards{gap:10px;border-top:0}
+.hcard,.hcard:nth-child(2n){padding:16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card)}
+.hero-cards .sk-card{border-radius:var(--r-md)}
+.perf-rail{gap:10px;border-bottom:0;padding-bottom:4px}
+.pcard-s{margin-right:0;padding:16px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card)}
+.lb-g{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:6px 16px}
+.lb-g .lb-r:last-child{border-bottom:0}
+.lb-bar,.lb-bar i{border-radius:6px}
+/* detail pages: charts, stats and copy blocks are cards again */
+.card.st-chart,.st-stats .card,.cpy.card,.step.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px}
+.sk-card{border-radius:var(--r-md)}
+/* inner pieces: rounded squares, not pills or sharp boxes */
+.av{border-radius:12px}
+.pcard>.av,.pcard-s .top .av{border-radius:12px}
+.logo{border-radius:12px}.logo.sm{border-radius:10px}
+.ib{border-radius:12px}
+.chip-btn,.sel,.cats-pills button,.btn,.sbtn,.quick button{border-radius:var(--r-sm)}
+.search{border-radius:var(--r-md)}
+.mbrow .tk .tag,.ovtag,.unrow .unb,.unrow .ut .unb,.und-t .unb,.nrow .nel{border-radius:8px}
+code{border-radius:8px}
+.cp-r .sw{border-radius:4px}
+.custom input{border-radius:var(--r-sm)}
+.sheet{border-radius:24px 24px 0 0}
+.toast{border-radius:var(--r-md)}
+@media (max-width:860px){.kpis{gap:8px}.tlist,.pgrid,.nlist{padding:2px 14px}}

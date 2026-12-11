@@ -12,9 +12,14 @@
    these helpers under the legacy sheet. */
 @layer utilities {
   .lg-hide { display: none !important; }
-  /* no overflow here: a scroll box would clip the lens where it swells past the tabs */
+  .lg-host { position: relative; }
+  .lg-block { display: block; width: 100%; }
+  .lg-gap { margin-top: 12px; }
+  .lg-inline { display: inline-flex; flex: none; align-items: center; }
   .lg-tabs { display: flex; max-width: 100%; }
-  .lg-sel { display: flex; flex: none; position: relative; }
-  .lg-switch { display: inline-flex; flex: none; align-items: center; }
-  .lg-top { display: inline-flex; flex: none; }
+  /* A bounded scroll strip: wider tab rows scroll inside it on a phone instead of widening the page.
+     Padding on every side so the lens never meets the strip's clipped edge. */
+  .lg-strip { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-inline: -16px; padding: 6px 16px; }
+  .lg-strip::-webkit-scrollbar { display: none; }
+  .lg-close { position: absolute; top: 12px; right: 14px; z-index: 2; }
 }

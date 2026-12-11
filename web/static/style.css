@@ -876,3 +876,11 @@ code{border-radius:8px}
 .sheet{border-radius:24px 24px 0 0}
 .toast{border-radius:var(--r-md)}
 @media (max-width:860px){.kpis{gap:8px}.tlist,.pgrid,.nlist{padding:2px 14px}}
+
+/* ---------- v8 bigger profile portrait ---------- */
+.phero{grid-template-columns:124px minmax(0,1fr);gap:16px;align-items:center}
+.phero .pimg{width:124px;height:154px;border-radius:18px;border:1px solid var(--line)}
+.phero img.portrait{object-fit:cover;object-position:center top}
+.phero .nm h1{font-size:36px}
+@media (max-width:374px){.phero{grid-template-columns:118px minmax(0,1fr);gap:14px}.phero .pimg{width:118px;height:146px}.phero .nm h1{font-size:32px}}
+@media (min-width:861px){.phero{grid-template-columns:156px minmax(0,1fr);gap:26px}.phero .pimg{width:156px;height:194px}.phero .nm h1{font-size:64px}}

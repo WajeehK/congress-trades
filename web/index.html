@@ -22,6 +22,48 @@
 <script>(function(){var S={};try{S=JSON.parse(localStorage.getItem('set1'))||{};}catch(e){}var d=document.documentElement,m=S.mode||(localStorage.getItem('theme5')?'manual':'system');var t=(m==='light'||m==='dark')?m:(m==='manual'?localStorage.getItem('theme5'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.dataset.theme=t;if(S.ts&&S.ts!=='m')d.dataset.ts=S.ts;if(S.rm)d.dataset.rm='1';if(S.hide&&S.hide.length)d.dataset.hide=S.hide.join(' ');try{var c=localStorage.getItem('accentCss');if(c){var st=document.createElement('style');st.id='accentCss';st.textContent=c;document.head.appendChild(st);}}catch(e){}var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=(t==='dark')?'#0a0a0a':'#fafaf8';})();</script>
 </head>
 <body>
+<div id="boot" aria-hidden="true"><div class="bt-in"><svg class="bt-wh" viewBox="0 0 240 150" width="240" height="150">
+<defs><linearGradient id="btg" x1="0" x2="1"><stop offset="0" stop-color="#e11d48" stop-opacity="0"/><stop offset=".5" stop-color="#ff3b55"/><stop offset="1" stop-color="#e11d48" stop-opacity="0"/></linearGradient><clipPath id="btc"><rect class="bt-clip" x="0" y="0" width="240" height="150"/></clipPath></defs>
+<ellipse class="bt-glow" cx="120" cy="92" rx="118" ry="58" fill="url(#btg)"/>
+<g class="bt-ln" fill="none" stroke="#f4f4f5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1">
+<path d="M120 14v14"/><path d="M120 8l12 3-12 3z" fill="#e11d48" stroke="#e11d48"/>
+<path d="M104 44a16 16 0 0 1 32 0v6h-32z"/><path d="M70 62h100l-50-12z"/>
+<path d="M78 62v58M92 62v58M106 62v58M120 62v58M134 62v58M148 62v58M162 62v58"/>
+<path d="M48 78h22M170 78h22M48 78v42M192 78v42M48 72h22M170 72h22"/>
+<path d="M36 120h168M28 130h184"/></g>
+<g clip-path="url(#btc)"><rect class="bt-sweep" x="-60" y="0" width="60" height="150" fill="url(#btg)" opacity=".55"/></g>
+</svg><div class="bt-wm">The <em>Insider</em> House</div><div class="bt-tag">Follow the money</div></div></div>
+<style>
+#boot{position:fixed;inset:0;z-index:99999;background:#050506;display:grid;place-items:center;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:bt-out .42s cubic-bezier(.6,0,.3,1) 1.32s forwards}
+#boot .bt-in{display:flex;flex-direction:column;align-items:center;gap:18px;animation:bt-zoom .42s cubic-bezier(.6,0,.3,1) 1.32s forwards}
+#boot .bt-wh{width:min(62vw,260px);height:auto;overflow:visible}
+#boot .bt-ln path{stroke-dasharray:1;stroke-dashoffset:1;animation:bt-draw .62s cubic-bezier(.4,0,.2,1) forwards}
+#boot .bt-ln path:nth-child(n+5){animation-delay:.12s}#boot .bt-ln path:nth-child(n+11){animation-delay:.3s}
+#boot .bt-glow{opacity:0;animation:bt-fade .7s ease .45s forwards}
+#boot .bt-clip{animation:bt-clip .8s ease .35s both}
+#boot .bt-sweep{animation:bt-sweep .8s ease-in-out .35s both}
+#boot .bt-wm{font-family:'Archivo','Arial Narrow',ui-sans-serif,system-ui,sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.02em;font-size:clamp(26px,7.5vw,38px);color:#fff;opacity:0;transform:translateY(10px);animation:bt-up .45s cubic-bezier(.2,.8,.3,1) .72s forwards;white-space:nowrap}
+#boot .bt-wm em{font-style:normal;color:#e11d48}
+#boot .bt-tag{font:500 11px/1 'Geist Mono',ui-monospace,monospace;letter-spacing:.28em;text-transform:uppercase;color:#8a8a92;opacity:0;animation:bt-fade .4s ease .9s forwards}
+#boot.bt-skip{animation:bt-fade-out .22s ease forwards!important}
+@keyframes bt-draw{to{stroke-dashoffset:0}}
+@keyframes bt-fade{to{opacity:1}}
+@keyframes bt-clip{from{width:0}to{width:240px}}
+@keyframes bt-sweep{from{transform:translateX(0)}to{transform:translateX(300px)}}
+@keyframes bt-up{to{opacity:1;transform:none}}
+@keyframes bt-out{to{opacity:0;visibility:hidden}}
+@keyframes bt-fade-out{to{opacity:0;visibility:hidden}}
+@keyframes bt-zoom{to{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){#boot .bt-ln path,#boot .bt-glow,#boot .bt-wm,#boot .bt-tag{animation-duration:.01s;animation-delay:0s}#boot .bt-sweep{display:none}}
+html[data-rm] #boot{display:none}
+</style>
+<script>(function(){var b=document.getElementById('boot'),seen=false;try{seen=sessionStorage.getItem('ihBoot')==='1';sessionStorage.setItem('ihBoot','1');}catch(e){}
+if(seen||document.documentElement.dataset.rm){b.remove();return;}
+function done(){if(b&&b.parentNode)b.remove();b=null;}
+function skip(){if(!b)return;b.classList.add('bt-skip');setTimeout(done,240);}
+setTimeout(done,1800);
+['pointerdown','keydown','touchstart'].forEach(function(t){addEventListener(t,skip,{capture:true,passive:true,once:true});});})();</script>
+
 <header class="top" id="top">
   <div class="top-in">
     <a class="brand" href="#" aria-label="The Insider House home"><span class="mark"><svg viewBox="0 0 24 24"><path d="M12 3v2M9.5 7.5a2.5 2.5 0 0 1 5 0V9h-5zM4 11h16L12 9zM6 11v7M10 11v7M14 11v7M18 11v7M4 18.5h16"/><path class="mk-r" d="M3 21h18"/></svg></span><span class="wm">The <em>Insider</em> House</span></a>

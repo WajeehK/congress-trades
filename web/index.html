@@ -16,7 +16,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="static/icon-192.png?v=__BUILD__">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,600..900&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="static/style.css?v=__BUILD__">
+<!-- the app's own sheet goes in the "legacy" cascade layer, under the glass controls' Tailwind utilities -->
+<style>@layer theme, legacy, base, components, utilities; @import url("static/style.css?v=__BUILD__") layer(legacy);</style>
+<link rel="stylesheet" href="static/glass/glass.css?v=__BUILD__">
 <script>(function(){var S={};try{S=JSON.parse(localStorage.getItem('set1'))||{};}catch(e){}var d=document.documentElement,m=S.mode||(localStorage.getItem('theme5')?'manual':'system');var t=(m==='light'||m==='dark')?m:(m==='manual'?localStorage.getItem('theme5'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.dataset.theme=t;if(S.ts&&S.ts!=='m')d.dataset.ts=S.ts;if(S.rm)d.dataset.rm='1';if(S.hide&&S.hide.length)d.dataset.hide=S.hide.join(' ');try{var c=localStorage.getItem('accentCss');if(c){var st=document.createElement('style');st.id='accentCss';st.textContent=c;document.head.appendChild(st);}}catch(e){}var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=(t==='dark')?'#0a0a0a':'#fafaf8';})();</script>
 </head>
 <body>
@@ -207,6 +209,7 @@
 <script src="static/logos/logos.js?v=__BUILD__"></script>
 <script src="static/data.js?v=__BUILD__"></script>
 <script src="static/app.js?v=__BUILD__"></script>
+<script type="module" src="static/glass/glass.js?v=__BUILD__"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(){});});</script>
 </body>
 </html>

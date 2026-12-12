@@ -19,14 +19,15 @@
 <!-- the app's own sheet goes in the "legacy" cascade layer, under the glass controls' Tailwind utilities -->
 <style>@layer theme, legacy, base, components, utilities; @import url("static/style.css?v=__BUILD__") layer(legacy);</style>
 <link rel="stylesheet" href="static/glass/glass.css?v=__BUILD__">
-<script>(function(){var S={};try{S=JSON.parse(localStorage.getItem('set1'))||{};}catch(e){}var d=document.documentElement,m=S.mode||(localStorage.getItem('theme5')?'manual':'system');var t=(m==='light'||m==='dark')?m:(m==='manual'?localStorage.getItem('theme5'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.dataset.theme=t;if(S.ts&&S.ts!=='m')d.dataset.ts=S.ts;if(S.rm)d.dataset.rm='1';if(S.hide&&S.hide.length)d.dataset.hide=S.hide.join(' ');try{var c=localStorage.getItem('accentCss');if(c){var st=document.createElement('style');st.id='accentCss';st.textContent=c;document.head.appendChild(st);}}catch(e){}var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=(t==='dark')?'#0a0a0a':'#fafaf8';})();</script>
+<script>(function(){var S={};try{S=JSON.parse(localStorage.getItem('set1'))||{};}catch(e){}var d=document.documentElement,m=S.mode||(localStorage.getItem('theme5')?'manual':'system');var t=(m==='light'||m==='dark')?m:(m==='manual'?localStorage.getItem('theme5'):(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.dataset.theme=t;if(S.ts&&S.ts!=='m')d.dataset.ts=S.ts;if(S.rm)d.dataset.rm='1';if(S.hide&&S.hide.length)d.dataset.hide=S.hide.join(' ');try{var c=localStorage.getItem('accentCss');if(c){var st=document.createElement('style');st.id='accentCss';st.textContent=c;document.head.appendChild(st);}}catch(e){}var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=(t==='dark')?'#0a0a0a':'#fafaf8';var bs=false;try{bs=sessionStorage.getItem('ihBoot')!=='1';}catch(e){bs=true;}if(bs&&!S.rm){d.classList.add('boot-on');if(mt)mt.content='#000000';}})();</script>
 </head>
 <body>
 <div id="boot" aria-hidden="true"><video id="bootVid" src="static/startup.mp4" poster="static/startup-poster.jpg" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><div class="bt-scrim"></div><div class="bt-copy"><div class="bt-wm">The <em>Insider</em> House</div><div class="bt-tag">Follow the money</div></div></div>
 <style>
-#boot{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:99999;background:#040406;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .35s ease,visibility .35s ease}
-#boot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;background:#040406;pointer-events:none}
-#boot .bt-scrim{position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(to top,rgba(4,4,6,.92),rgba(4,4,6,.55) 45%,rgba(4,4,6,0));pointer-events:none}
+#boot{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;width:100vw;width:100%;height:auto;min-height:100%;min-height:100vh;min-height:100dvh;min-height:100lvh;margin:0;padding:0;z-index:99999;background:#000;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .35s ease,visibility .35s ease}
+#boot video{position:absolute;top:0;left:0;right:0;bottom:0;inset:0;width:100%;height:100%;min-width:100%;min-height:100%;object-fit:cover;object-position:center center;display:block;background:#000;transform:scale(1.02);transform-origin:center center;pointer-events:none}
+#boot .bt-scrim{position:absolute;left:0;right:0;bottom:0;height:50%;padding-bottom:max(44px,calc(env(safe-area-inset-bottom) + 28px));background:linear-gradient(to top,#000 0%,#000 max(44px,calc(env(safe-area-inset-bottom) + 28px)),rgba(0,0,0,.6) 45%,rgba(0,0,0,0));pointer-events:none}
+html.boot-on,html.boot-on body{background:#000 !important}
 #boot .bt-copy{position:absolute;left:0;right:0;bottom:max(42px,calc(env(safe-area-inset-bottom) + 28px));display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;pointer-events:none;opacity:0;transform:translateY(10px);animation:bt-in .6s ease .5s forwards}
 #boot .bt-wm{font-family:'Archivo','Arial Narrow',ui-sans-serif,system-ui,sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(26px,7.5vw,44px);color:#fff;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9)}
 #boot .bt-wm em{font-style:normal;color:#dc2626}
@@ -37,9 +38,10 @@
 html[data-rm] #boot{display:none}
 </style>
 <script>(function(){var b=document.getElementById('boot'),seen=false;try{seen=sessionStorage.getItem('ihBoot')==='1';sessionStorage.setItem('ihBoot','1');}catch(e){}
-if(seen||document.documentElement.dataset.rm){b.remove();return;}
+function restoreTheme(){var d=document.documentElement;d.classList.remove('boot-on');var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=(d.dataset.theme==='dark')?'#0a0a0a':'#fafaf8';}
+if(seen||document.documentElement.dataset.rm){b.remove();restoreTheme();return;}
 var v=document.getElementById('bootVid'),gone=false,timers=[];
-function done(){if(gone)return;gone=true;timers.forEach(clearTimeout);if(b&&b.parentNode)b.remove();b=null;}
+function done(){if(gone)return;gone=true;timers.forEach(clearTimeout);if(b&&b.parentNode)b.remove();b=null;restoreTheme();}
 function skip(){if(!b||gone||b.classList.contains('bt-skip'))return;b.classList.add('bt-skip');setTimeout(done,360);}
 var rm=false;try{rm=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
 if(rm){v.removeAttribute('autoplay');try{v.pause();}catch(e){}timers.push(setTimeout(skip,1300));}

@@ -83,7 +83,7 @@ function applySettings(save = true) {
   const d = document.documentElement;
   const t = SET.mode === 'light' || SET.mode === 'dark' ? SET.mode : sysDark.matches ? 'dark' : 'light';
   d.dataset.theme = t; localStorage.setItem('theme5', t);
-  $('meta[name=theme-color]').content = t === 'dark' ? '#0a0a0a' : '#fafaf8';
+  $('meta[name=theme-color]').content = d.classList.contains('boot-on') ? '#000000' : (t === 'dark' ? '#0a0a0a' : '#fafaf8');
   if (SET.ts !== 'm') d.dataset.ts = SET.ts; else delete d.dataset.ts;
   if (SET.rm) d.dataset.rm = '1'; else delete d.dataset.rm;
   if (SET.hide.length) d.dataset.hide = SET.hide.join(' '); else delete d.dataset.hide;

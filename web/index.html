@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Insider House</title>
 <meta name="description" content="See what members of Congress and the President buy and sell, with estimated portfolios, prices and alerts.">
 <meta name="theme-color" content="#0a0a0a">
@@ -24,30 +24,38 @@
 <body>
 <div id="boot" aria-hidden="true"><video id="bootVid" src="static/startup.mp4" poster="static/startup-poster.jpg" autoplay muted playsinline webkit-playsinline preload="auto" disablepictureinpicture></video><div class="bt-scrim"></div><div class="bt-copy"><div class="bt-wm">The <em>Insider</em> House</div><div class="bt-tag">Follow the money</div></div></div>
 <style>
-#boot{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;width:100vw;width:100%;height:auto;min-height:100%;min-height:100vh;min-height:100dvh;min-height:100lvh;margin:0;padding:0;z-index:99999;background:#000;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .35s ease,visibility .35s ease}
+#boot{position:fixed;top:0;left:0;right:0;bottom:0;inset:0;width:100%;height:100%;min-height:100%;min-height:100vh;min-height:100dvh;min-height:100lvh;margin:0;padding:0;z-index:99999;background:#000;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .45s ease,visibility .45s ease}
 #boot video{position:absolute;top:0;left:0;right:0;bottom:0;inset:0;width:100%;height:100%;min-width:100%;min-height:100%;object-fit:cover;object-position:center center;display:block;background:#000;transform:scale(1.02);transform-origin:center center;pointer-events:none}
 #boot .bt-scrim{position:absolute;left:0;right:0;bottom:0;height:50%;padding-bottom:max(44px,calc(env(safe-area-inset-bottom) + 28px));background:linear-gradient(to top,#000 0%,#000 max(44px,calc(env(safe-area-inset-bottom) + 28px)),rgba(0,0,0,.6) 45%,rgba(0,0,0,0));pointer-events:none}
 html.boot-on,html.boot-on body{background:#000 !important}
-#boot .bt-copy{position:absolute;left:0;right:0;bottom:max(42px,calc(env(safe-area-inset-bottom) + 28px));display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;pointer-events:none;opacity:0;transform:translateY(10px);animation:bt-in .6s ease .5s forwards}
-#boot .bt-wm{font-family:'Archivo','Arial Narrow',ui-sans-serif,system-ui,sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(26px,7.5vw,44px);color:#fff;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9)}
+#boot .bt-copy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;pointer-events:none;opacity:0;transform:scale(.94);transition:opacity .5s ease,transform .55s cubic-bezier(.2,.8,.2,1)}
+#boot .bt-wm{font-family:'Archivo','Arial Narrow',ui-sans-serif,system-ui,sans-serif;font-weight:900;text-transform:uppercase;letter-spacing:.06em;font-size:clamp(26px,7.5vw,44px);color:#fff;white-space:nowrap;text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 22px rgba(220,38,38,.45)}
+#boot.bt-title .bt-copy{opacity:1;transform:scale(1)}
+#boot .bt-wm em{text-shadow:0 0 18px rgba(220,38,38,.85),0 0 40px rgba(220,38,38,.45)}
 #boot .bt-wm em{font-style:normal;color:#dc2626}
 #boot .bt-tag{font:500 11px/1 'Geist Mono',ui-monospace,monospace;letter-spacing:.34em;text-transform:uppercase;color:#c9c9d1;text-shadow:0 1px 8px rgba(0,0,0,.9);padding-left:.34em}
 #boot.bt-skip{opacity:0;visibility:hidden;pointer-events:none}
-@keyframes bt-in{to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){#boot .bt-copy{animation:none;opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#boot .bt-copy{transition:none;opacity:1;transform:none}}
 html[data-rm] #boot{display:none}
 </style>
 <script>(function(){var b=document.getElementById('boot'),seen=false;try{seen=sessionStorage.getItem('ihBoot')==='1';sessionStorage.setItem('ihBoot','1');}catch(e){}
 function restoreTheme(){var d=document.documentElement;d.classList.remove('boot-on');var mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=(d.dataset.theme==='dark')?'#0a0a0a':'#fafaf8';}
 if(seen||document.documentElement.dataset.rm){b.remove();restoreTheme();return;}
-var v=document.getElementById('bootVid'),gone=false,timers=[];
+var mt0=document.querySelector('meta[name=theme-color]');if(mt0)mt0.content='#000000';document.documentElement.classList.add('boot-on');
+var v=document.getElementById('bootVid'),gone=false,timers=[],revealed=false;
+function reveal(){if(b&&!gone&&!revealed){revealed=true;b.classList.add('bt-title');}}
 function done(){if(gone)return;gone=true;timers.forEach(clearTimeout);if(b&&b.parentNode)b.remove();b=null;restoreTheme();}
-function skip(){if(!b||gone||b.classList.contains('bt-skip'))return;b.classList.add('bt-skip');setTimeout(done,360);}
+function skip(){if(!b||gone||b.classList.contains('bt-skip'))return;b.classList.add('bt-skip');restoreTheme();setTimeout(done,460);}
+function later(fn,ms){timers.push(setTimeout(fn,ms));}
 var rm=false;try{rm=matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(e){}
-if(rm){v.removeAttribute('autoplay');try{v.pause();}catch(e){}timers.push(setTimeout(skip,1300));}
-else{var p=v.play();if(p&&p.catch)p.catch(function(){timers.push(setTimeout(skip,1800));});
-v.addEventListener('ended',skip);v.addEventListener('error',function(){timers.push(setTimeout(skip,1800));});}
-timers.push(setTimeout(skip,6500));
+if(rm){v.removeAttribute('autoplay');try{v.pause();}catch(e){}reveal();later(skip,1600);}
+else{
+v.addEventListener('timeupdate',function(){if(v.currentTime>=7.8)reveal();});
+later(function(){if(!v.paused&&v.currentTime>=7.5)reveal();},8000);
+var p=v.play();if(p&&p.catch)p.catch(function(){reveal();later(skip,1800);});
+v.addEventListener('ended',function(){reveal();later(skip,600);});
+v.addEventListener('error',function(){reveal();later(skip,1800);});}
+later(skip,12000);
 ['pointerdown','keydown','touchstart','click'].forEach(function(t){addEventListener(t,skip,{capture:true,passive:true});});})();</script>
 
 <header class="top" id="top">

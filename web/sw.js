@@ -1,6 +1,6 @@
 /* The Insider House service worker (build __BUILD__).
    App shell: cache-first, refreshed per build. Data JSON: network-first with offline fallback. */
-const SHELL = 'ct-shell-g5-__BUILD__';  // g5: cinematic startup - White House, Trump silhouette, B-2 flyover
+const SHELL = 'ct-shell-g6-__BUILD__';  // g6: photorealistic startup video - White House, Trump silhouette, B-2 flyover
 const DATA = 'ct-data';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './static/style.css?v=__BUILD__', './static/search.js?v=__BUILD__', './static/data.js?v=__BUILD__',
   './static/app.js?v=__BUILD__', './static/glass/glass.js?v=__BUILD__', './static/glass/glass.css?v=__BUILD__', './static/icon-192.png', './static/icon-512.png', './static/apple-touch-icon.png?v=__BUILD__', './static/favicon.svg?v=__BUILD__', './static/img/trump.jpg', './static/img/people/photos.js?v=__BUILD__', './static/img/avatars.js?v=__BUILD__', './static/logos/logos.js?v=__BUILD__', './static/badge-96.png'];
@@ -13,6 +13,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;  // fonts, photos, logos: let the browser handle them
+  if (req.headers.has('range') || /\.(mp4|m4v|webm)$/i.test(url.pathname)) return;  // media / Range requests: pass straight to the network (never break HTTP 206)
   if (url.pathname.includes('/data/')) {
     e.respondWith(fetch(req).then(r => {
       if (r.ok) {

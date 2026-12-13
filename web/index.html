@@ -237,9 +237,17 @@ later(skip,12000);
 
   <!-- NEWS -->
   <section class="view" id="v-news" hidden>
-    <div class="page-h"><div class="eyebrow">Markets, live</div><h1>News</h1><p class="credit">Latest headlines via <a href="https://www.financialjuice.com" target="_blank" rel="noopener">FinancialJuice</a> · tap a headline to read it there</p></div>
-    <div class="news-bar"><span id="newsNote" class="mute"></span><button class="chip-btn" id="newsRefresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span>Refresh</span></button></div>
-    <div class="nlist" id="newsList"></div>
+    <div class="page-h"><div class="eyebrow">Markets, live</div><h1>News</h1><p class="credit" id="newsCredit">Latest headlines via <a href="https://www.financialjuice.com" target="_blank" rel="noopener">FinancialJuice</a> · tap a headline to read it there</p></div>
+    <div class="pills wide of-mode" id="newsMode" role="tablist" aria-label="News view"><button type="button" data-v="updates" class="on">Updates</button><button type="button" data-v="calendar">Calendar</button></div>
+    <div id="newsUpdates">
+    <div class="chat-head"><span class="chat-av">IW</span><span class="chat-who"><b>Insider Wire</b><span><i class="chat-dot"></i>Live updates</span></span><span id="newsNote" class="mute"></span><button class="chip-btn" id="newsRefresh" aria-label="Refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+    <div class="chat" id="newsList"></div>
+    </div>
+    <div id="calPane" hidden>
+      <div class="cal-controls"><div class="pills" id="calCty"><button type="button" data-v="" class="on">All</button><button type="button" data-v="USD">US (USD)</button><button type="button" data-v="GBP">UK (GBP)</button></div><button type="button" class="chip-btn cal-hi" id="calHigh" aria-pressed="false"><i class="cal-dot h"></i>High impact</button></div>
+      <div id="calList" class="cal"></div>
+      <p class="fine" id="calNote">Source: ForexFactory economic calendar. Times shown in your local time.</p>
+    </div>
     <p class="fine">Headlines belong to FinancialJuice and are shown as published, refreshed every minute while this tab is open. Items marked FJElite may need a FinancialJuice subscription. Not investment advice.</p>
   </section>
 

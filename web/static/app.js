@@ -316,6 +316,7 @@ function route() {
   else if (h === 'favourites' || h === 'favorites' || h === 'favs') { history.replaceState(null, '', '#people'); v = 'people'; }
   else if (h === 'settings') v = 'alerts';
   else if (h === 'trades:flow') v = 'trades';
+  else if (h === 'news:calendar' || h === 'news:updates') v = 'news';
   else if (h === 'trades:new') { v = 'trades'; F.newSince = prevVisit; F.loaded = false; }
   else if (h === 'mostbought') v = 'mb';
   else if (h === 'unusual') v = 'un';
@@ -334,7 +335,7 @@ function route() {
   if (v === 'trades' && !F.loaded) { F.loaded = true; loadKpis(); loadFeed(); }
   if (v === 'trades') ofMode(h === 'trades:flow');
   if (v === 'people') loadPeople();
-  if (v === 'news') loadNews(false); else stopNews();
+  if (v === 'news') { newsMode(h === 'news:calendar'); if (h !== 'news:calendar') loadNews(false); } else stopNews();
   if (v === 'alerts') renderAlerts();
   if (v === 'pol' && changed) openPolitician(h.slice(2));
   if (v === 'stock' && changed) openStock(h.slice(2));
@@ -1419,21 +1420,37 @@ function parseNews(xml) {
     return {id: g('guid') || link, title: g('title').replace(/^FinancialJuice:\s*/i, ''), link, t: Date.parse(g('pubDate')) || 0};
   }).filter(x => x.title);
 }
+const newsDayKey = d => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+function newsDayLabel(d) {
+  const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (newsDayKey(d) === newsDayKey(now)) return 'Today';
+  if (newsDayKey(d) === newsDayKey(y)) return 'Yesterday';
+  return d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
+}
+const newsClock = d => d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hour12: false});
 function renderNews() {
   const el = $('#newsList'); if (!el) return;
   const it = NEWS.items;
   if (!it) { el.innerHTML = skRows(8); return; }
   if (!it.length) { el.innerHTML = empty('No headlines right now', 'Try refreshing in a minute.'); return; }
-  el.innerHTML = it.map(x => {
+  // chat order: oldest at the top, newest at the bottom (like incoming texts)
+  const list = it.slice().sort((a, b) => (a.t || 0) - (b.t || 0));
+  let day = '', html = '';
+  for (const x of list) {
+    const d = x.t ? new Date(x.t) : null;
+    const k = d ? newsDayKey(d) : '';
+    if (d && k !== day) { day = k; html += '<div class="chat-day"><span>' + esc(newsDayLabel(d)) + '</span></div>'; }
     const elite = /\bFJElite\b/i.test(x.title);
     const ti = x.title.replace(/\s*-\s*FJElite\s*$/i, '');
     const hot = /^(breaking|urgent)\b/i.test(ti) || /^[A-Z0-9 ,.'’:%$&/-]{24,}$/.test(ti);
-    return `<a class="nrow${hot ? ' hot' : ''}" href="${esc(x.link)}" target="_blank" rel="noopener">
-      <span class="nt" title="${x.t ? esc(fmtUKlong(new Date(x.t).toISOString())) : ''}">${x.t ? agoT(x.t) : ''}</span>
-      <span class="nh">${esc(ti)}${elite ? ' <i class="nel">FJElite</i>' : ''}</span></a>`;
-  }).join('');
+    html += '<a class="bub' + (hot ? ' hot' : '') + '" href="' + esc(x.link) + '" target="_blank" rel="noopener" title="' + (d ? esc(fmtUKlong(d.toISOString())) : '') + '">'
+      + '<span class="bub-meta"><span class="bub-src">FinancialJuice</span>' + (hot ? '<span class="bub-pill hot">Breaking</span>' : '') + (elite ? '<span class="bub-pill">FJElite</span>' : '')
+      + '<span class="bub-time">' + (d ? newsClock(d) + ' · ' + agoT(x.t) : '') + '</span></span>'
+      + '<span class="bub-h">' + esc(ti) + '</span></a>';
+  }
+  el.innerHTML = html;
   const n = $('#newsNote');
-  if (n) n.textContent = NEWS.at ? `${it.length} headlines · updated ${fmtUK(new Date(NEWS.at).toISOString())}` : '';
+  if (n) n.textContent = NEWS.at ? it.length + ' updates · ' + newsClock(new Date(NEWS.at)) : '';
 }
 async function loadNews(force) {
   if (!NEWS.items) { try { const c = JSON.parse(localStorage.getItem('news1') || 'null'); if (c) { NEWS.items = c.items; NEWS.at = c.at; } } catch (_) {} }
@@ -1629,4 +1646,60 @@ async function renderHomeFlow() {
   $('#ofCong').onclick = () => { OF.cong = !OF.cong; $('#ofCong').classList.toggle('on', OF.cong); $('#ofCong').setAttribute('aria-pressed', OF.cong); renderFlow(); };
   $('#ofQ').oninput = e => { OF.q = e.target.value.trim(); renderFlow(); };
   $('#ofSort').onchange = e => { OF.sort = e.target.value; renderFlow(); };
+})();
+
+/* ============ news: Updates (chat) / Economic Calendar sub-tabs ============ */
+const CAL = {d: null, p: null, cty: '', hi: false};
+function newsMode(cal) {
+  const up = $('#newsUpdates'), cp = $('#calPane');
+  if (!up || !cp) return;
+  up.hidden = cal; cp.hidden = !cal;
+  $$('#newsMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'calendar') === cal));
+  const c = $('#newsCredit');
+  if (c) c.innerHTML = cal ? 'Key economic releases for this week · times in your local timezone' : 'Latest headlines via <a href="https://www.financialjuice.com" target="_blank" rel="noopener">FinancialJuice</a> · tap a message to read it there';
+  if (cal) renderCal();
+}
+function calLoad() {
+  if (!CAL.p) CAL.p = fetch('data/econ_calendar.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null)
+    .then(d => (CAL.d = d && Array.isArray(d.items) ? d : {items: []}));
+  return CAL.p;
+}
+function calDayLabel(d) {
+  const now = new Date(), t = new Date(now); t.setDate(now.getDate() + 1);
+  const k = newsDayKey(d);
+  const lbl = d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
+  if (k === newsDayKey(now)) return 'Today · ' + lbl;
+  if (k === newsDayKey(t)) return 'Tomorrow · ' + lbl;
+  return lbl;
+}
+const calImp = i => i === 'High' ? 'h' : i === 'Medium' ? 'm' : i === 'Holiday' ? 'x' : 'l';
+function calRow(x) {
+  const d = new Date(x.date), ok = !isNaN(d);
+  const hol = x.impact === 'Holiday';
+  const vals = (x.forecast || x.previous) ? '<div class="cal-vals">' + (x.forecast ? '<span><i>Fcst</i>' + esc(x.forecast) + '</span>' : '') + (x.previous ? '<span><i>Prev</i>' + esc(x.previous) + '</span>' : '') + '</div>' : '';
+  return '<div class="cal-row' + (hol ? ' hol' : '') + '" title="' + esc(x.impact) + ' impact">'
+    + '<div class="cal-l"><span class="cal-t">' + (ok && !hol ? newsClock(d) : hol ? '—' : '') + '</span><span class="cal-c">' + esc(x.country) + '</span><i class="cal-dot ' + calImp(x.impact) + '"></i></div>'
+    + '<div class="cal-m">' + esc(x.title) + (hol ? ' <small>Holiday</small>' : '') + '</div>' + vals + '</div>';
+}
+async function renderCal() {
+  const el = $('#calList'); if (!el) return;
+  if (!CAL.d) el.innerHTML = skRows(6);
+  await calLoad();
+  const L = CAL.d.items.filter(x => (!CAL.cty || x.country === CAL.cty) && (!CAL.hi || x.impact === 'High'))
+    .map(x => ({x, t: Date.parse(x.date)})).filter(o => !isNaN(o.t)).sort((a, b) => a.t - b.t);
+  let day = '', html = '';
+  for (const {x, t} of L) {
+    const d = new Date(t), k = newsDayKey(d);
+    if (k !== day) { day = k; html += '<div class="cal-day">' + esc(calDayLabel(d)) + '</div>'; }
+    html += calRow(x);
+  }
+  el.innerHTML = html || '<div class="of-empty">' + (CAL.d.items.length ? 'No events match these filters.' : 'The economic calendar is unavailable right now. It refreshes with the next data update.') + '</div>';
+  const n = $('#calNote');
+  if (n) n.textContent = 'Source: ' + (CAL.d.source || 'ForexFactory economic calendar') + (CAL.d.updated_at ? ' · updated ' + new Date(CAL.d.updated_at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '') + ' · times in your local time. Forecasts and previous values as published by the source.';
+}
+(() => {
+  const m = $('#newsMode'); if (!m) return;
+  m.onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = b.dataset.v === 'calendar' ? '#news:calendar' : '#news'; if (location.hash !== h) location.hash = h; else newsMode(b.dataset.v === 'calendar'); };
+  $('#calCty').onclick = e => { const b = e.target.closest('button'); if (!b) return; CAL.cty = b.dataset.v; $$('#calCty button').forEach(x => x.classList.toggle('on', x === b)); renderCal(); };
+  $('#calHigh').onclick = () => { CAL.hi = !CAL.hi; $('#calHigh').classList.toggle('on', CAL.hi); $('#calHigh').setAttribute('aria-pressed', CAL.hi); renderCal(); };
 })();

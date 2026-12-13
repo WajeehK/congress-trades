@@ -205,6 +205,22 @@ def main():
             prev = None
         dump(data / "options_flow.json", prev if prev and prev.get("items") else
              {"updated_at": None, "source": "Yahoo Finance options chains", "note": fetch_options_flow_note(), "count": 0, "items": []})
+    try:  # economic calendar (ForexFactory weekly JSON); never fail the build over it
+        import fetch_econ_calendar
+        ec = fetch_econ_calendar.build()
+        dump(data / "econ_calendar.json", ec)
+        print(f"econ calendar: {ec['count']} events {ec.get('note') or ''}")
+    except Exception as e:
+        print(f"econ calendar skipped: {e}")
+        prev = None
+        try:  # keep the last published calendar if the source is temporarily unreachable
+            import urllib.request
+            with urllib.request.urlopen("https://wajeehk.github.io/congress-trades/data/econ_calendar.json", timeout=10) as r:
+                prev = json.loads(r.read())
+        except Exception:
+            prev = None
+        dump(data / "econ_calendar.json", prev if prev and prev.get("items") else
+             {"updated_at": None, "source": "ForexFactory economic calendar", "count": 0, "items": []})
     try:  # earnings dates for the tags on trades made shortly before a report
         cal = earnings.refresh(app.meta_get, app.meta_set)
         dump(data / "earnings.json", earnings.build(cal, {(r["ticker"] or "").upper().replace("-", ".") for r in rows if r["ticker"]}))

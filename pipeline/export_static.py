@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'pipeline'))
 os.environ.setdefault("NO_SCHEDULER", "1")
 import app  # noqa: E402
 import earnings  # noqa: E402
@@ -101,6 +102,10 @@ def news_snapshot(path):
         print(f"news snapshot skipped: {e}")
 
 
+def fetch_options_flow_note():
+    return "Notable call & put activity ranked by estimated contract volume × last price (updated on each refresh; not a paid real-time OPRA tape)."
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -175,6 +180,31 @@ def main():
             dump(data / "stock" / f"{stock_file(t)}.json", {"ticker": t, "px": stock_page.series(c, t, f), "holders": hs})
 
     news_snapshot(data / "news.json")
+    try:  # notable call & put activity (Yahoo options chains); never fail the build over it
+        import fetch_options_flow
+        pol_recent = [r for r in rows if r["chamber"] in getattr(app, "POLITICAL_CHAMBERS", ("House", "Senate", "Executive")) and r["ticker"] and (r["disclosure_date"] or "") >= recent_from]
+        cnt = {}
+        for r in pol_recent:
+            t = r["ticker"].upper().replace("/", "-")
+            if re.fullmatch(r"[A-Z][A-Z.\-]{0,5}", t):
+                cnt[t] = cnt.get(t, 0) + 1
+        top = sorted(cnt, key=lambda t: -cnt[t])[:8]
+        cong_from = (date.today() - timedelta(days=30)).isoformat()  # "Congress" tag: disclosed by Congress/insiders in the last 30 days
+        allc = {(r["ticker"] or "").upper().replace("/", "-") for r in rows if r["ticker"] and r["chamber"] in ("House", "Senate", "Executive", "Insider") and (r["disclosure_date"] or "") >= cong_from}
+        of = fetch_options_flow.build(top, allc)
+        dump(data / "options_flow.json", of)
+        print(f"options flow: {of['count']} contracts, top congress tickers {top}")
+    except Exception as e:
+        print(f"options flow skipped: {e}")
+        prev = None
+        try:  # keep the last published feed if Yahoo is temporarily unreachable
+            import urllib.request
+            with urllib.request.urlopen("https://wajeehk.github.io/congress-trades/data/options_flow.json", timeout=10) as r:
+                prev = json.loads(r.read())
+        except Exception:
+            prev = None
+        dump(data / "options_flow.json", prev if prev and prev.get("items") else
+             {"updated_at": None, "source": "Yahoo Finance options chains", "note": fetch_options_flow_note(), "count": 0, "items": []})
     try:  # earnings dates for the tags on trades made shortly before a report
         cal = earnings.refresh(app.meta_get, app.meta_set)
         dump(data / "earnings.json", earnings.build(cal, {(r["ticker"] or "").upper().replace("-", ".") for r in rows if r["ticker"]}))

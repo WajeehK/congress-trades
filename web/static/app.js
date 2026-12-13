@@ -315,6 +315,7 @@ function route() {
   else if (['trades', 'people', 'news', 'alerts'].includes(h)) v = h;
   else if (h === 'favourites' || h === 'favorites' || h === 'favs') { history.replaceState(null, '', '#people'); v = 'people'; }
   else if (h === 'settings') v = 'alerts';
+  else if (h === 'trades:flow') v = 'trades';
   else if (h === 'trades:new') { v = 'trades'; F.newSince = prevVisit; F.loaded = false; }
   else if (h === 'mostbought') v = 'mb';
   else if (h === 'unusual') v = 'un';
@@ -328,9 +329,10 @@ function route() {
   showView(v); route.cur = v; route.h = h;
   if (!['pol', 'mb', 'stock', 'un', 'und', 'gm', 'rc'].includes(v)) baseView = v;
   if (changed) window.scrollTo({top: 0, behavior: 'instant'});
-  if (v === 'home') loadHome();
+  if (v === 'home') loadHome(); renderHomeFlow();
   if (v === 'mb' && !MB.loaded) loadMostBought();
   if (v === 'trades' && !F.loaded) { F.loaded = true; loadKpis(); loadFeed(); }
+  if (v === 'trades') ofMode(h === 'trades:flow');
   if (v === 'people') loadPeople();
   if (v === 'news') loadNews(false); else stopNews();
   if (v === 'alerts') renderAlerts();
@@ -1575,3 +1577,56 @@ document.addEventListener('visibilitychange', () => document.visibilityState ===
 
 setTimeout(() => pushRefresh(false), 4000);
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'push') { window.__lastPush = e.data; loadStatus(); } });
+
+/* ============ options flow (calls & puts) ============ */
+const OF = {d: null, p: null, side: '', cong: false, q: '', sort: 'ts'};
+function ofLoad() {
+  if (!OF.p) OF.p = fetch('data/options_flow.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null).then(d => (OF.d = d && Array.isArray(d.items) ? d : {items: []}));
+  return OF.p;
+}
+const ofK = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
+const ofExp = s => { const d = new Date(s + 'T12:00:00Z'); return isNaN(d) ? s : d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}); };
+const ofWhen = ts => { if (!ts) return ''; const d = new Date(ts * 1000); return agoT(ts * 1000) + ' · ' + d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}); };
+function ofRow(x) {
+  const call = x.s === 'CALL';
+  return `<a class="ofrow" href="https://finance.yahoo.com/quote/${encodeURIComponent(x.t)}/options/" target="_blank" rel="noopener">
+    ${logo(x.t, '', 'sm')}
+    <div class="ofmid"><div class="oft"><b>${esc(x.t)}</b><span class="ofb ${call ? 'c' : 'p'}">${call ? 'CALL' : 'PUT'}</span>${x.cong ? '<span class="ofb g">Congress</span>' : ''}</div>
+      <div class="ofs">$${esc(x.k)} · ${esc(ofExp(x.exp))}${x.itm ? ' · ITM' : ''}</div>
+      <div class="ofs">Vol ${ofK(x.v)} · OI ${ofK(x.oi)}${x.vo != null ? ' · ' + x.vo + '×' : ''} · ${esc(ofWhen(x.ts))}</div></div>
+    <div class="ofrt"><b class="${call ? 'c' : 'p'}">${money(x.val)}</b><span>@ $${Number(x.p).toFixed(2)}${x.iv ? ' · IV ' + Math.round(x.iv) + '%' : ''}</span></div></a>`;
+}
+function ofMode(flow) {
+  const tp = $('#tradesPane'), fp = $('#flowPane');
+  if (!tp || !fp) return;
+  tp.hidden = flow; fp.hidden = !flow;
+  $$('#tradeMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'flow') === flow));
+  if (flow) renderFlow();
+}
+async function renderFlow() {
+  await ofLoad();
+  const all = OF.d.items;
+  const sum = s => all.filter(x => x.s === s).reduce((a, x) => a + (x.val || 0), 0);
+  const c = sum('CALL'), p = sum('PUT');
+  $('#ofKpis').innerHTML = `<div class="ofk"><span>Call flow $</span><b class="c">${money(c)}</b></div><div class="ofk"><span>Put flow $</span><b class="p">${money(p)}</b></div><div class="ofk"><span>Call / Put ratio</span><b>${p ? (c / p).toFixed(2) : '—'}</b></div>`;
+  if (OF.d.updated_at) $('#ofSub').textContent = 'Notable call & put volume from Yahoo Finance options chains · updated ' + new Date(OF.d.updated_at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+  const q = OF.q.toUpperCase();
+  let L = all.filter(x => (!OF.side || x.s === OF.side) && (!OF.cong || x.cong) && (!q || x.t.includes(q)));
+  L = L.slice().sort((a, b) => OF.sort === 'val' ? b.val - a.val : OF.sort === 'vo' ? (b.vo ?? -1) - (a.vo ?? -1) : b.ts - a.ts);
+  $('#ofCount').textContent = L.length ? `${L.length} notable contract${L.length === 1 ? '' : 's'}` : '';
+  $('#ofList').innerHTML = L.length ? L.map(ofRow).join('') : `<div class="of-empty">${all.length ? 'No contracts match these filters.' : 'Options flow is unavailable right now. It refreshes with the next data update.'}</div>`;
+}
+async function renderHomeFlow() {
+  const el = $('#homeFlow'); if (!el) return;
+  await ofLoad();
+  const L = OF.d.items.slice().sort((a, b) => b.val - a.val).slice(0, 4);
+  el.innerHTML = L.length ? L.map(ofRow).join('') : '<div class="of-empty">Options flow is unavailable right now.</div>';
+}
+(() => {
+  const m = $('#tradeMode'); if (!m) return;
+  m.onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = b.dataset.v === 'flow' ? '#trades:flow' : '#trades'; if (location.hash !== h) location.hash = h; else ofMode(b.dataset.v === 'flow'); };
+  $('#ofSide').onclick = e => { const b = e.target.closest('button'); if (!b) return; OF.side = b.dataset.v; $$('#ofSide button').forEach(x => x.classList.toggle('on', x === b)); renderFlow(); };
+  $('#ofCong').onclick = () => { OF.cong = !OF.cong; $('#ofCong').classList.toggle('on', OF.cong); $('#ofCong').setAttribute('aria-pressed', OF.cong); renderFlow(); };
+  $('#ofQ').oninput = e => { OF.q = e.target.value.trim(); renderFlow(); };
+  $('#ofSort').onchange = e => { OF.sort = e.target.value; renderFlow(); };
+})();

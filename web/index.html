@@ -105,6 +105,10 @@ later(skip,12000);
     <div data-sec="unusual" class="tlist card unlist" id="unList" hidden></div>
     <a data-sec="unusual" class="viewall more-btn" id="unMore" href="#unusual" hidden>See more unusual activity</a>
 
+    <div data-sec="flow" class="sec-h"><h2>Latest options flow</h2><a class="more-link" href="#trades:flow">See all</a></div>
+    <div data-sec="flow" class="ofl card" id="homeFlow"><div class="of-empty">Loading options flow…</div></div>
+    <a data-sec="flow" class="viewall more-btn" href="#trades:flow">See all options flow</a>
+
     <div data-sec="recent" class="sec-h"><h2>Recent trades</h2><a class="more-link" href="#trades">See all</a></div>
     <div data-sec="recent" class="tlist card" id="homeTrades"></div>
     <a data-sec="recent" class="viewall more-btn" href="#trades">See more trades</a>
@@ -151,6 +155,8 @@ later(skip,12000);
   </section>
 
   <section class="view" id="v-trades" hidden>
+    <div class="pills wide of-mode" id="tradeMode" role="tablist" aria-label="Trades view"><button type="button" data-v="trades" class="on">Trades</button><button type="button" data-v="flow">Options Flow</button></div>
+    <div id="tradesPane">
     <div class="page-h"><div class="eyebrow">Latest disclosures</div><h1>Trades</h1><p class="credit">House Clerk · Senate eFD · OGE · SEC Form 4 · SEC 13F · newest Senate trades via <a href="https://www.bargo.ai/free-apis/congress" target="_blank" rel="noopener">Bargo</a></p></div>
     <div class="kpis" id="kpis"></div>
     <div class="controls">
@@ -188,6 +194,22 @@ later(skip,12000);
     <div class="feed-h"><span id="feedCount"></span><span id="tickChip"></span></div>
     <div class="tlist card" id="feed"></div>
     <button class="btn ghost full" id="more" hidden>Show more trades</button>
+    </div>
+    <div id="flowPane" hidden>
+      <div class="page-h"><div class="eyebrow">Calls &amp; puts</div><h1>Options Flow</h1><p class="credit" id="ofSub">Notable call &amp; put volume from Yahoo Finance options chains · updated each refresh</p></div>
+      <div class="of-kpis" id="ofKpis"></div>
+      <div class="controls of-controls">
+        <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="ofQ" type="search" placeholder="Search a ticker" autocomplete="off" enterkeyhint="search"></label>
+        <div class="scroller">
+          <div class="pills" id="ofSide"><button data-v="" class="on">All</button><button data-v="CALL">Calls</button><button data-v="PUT">Puts</button></div>
+          <button class="chip-btn" id="ofCong" aria-pressed="false">Congress tickers</button>
+          <label class="sel"><span>Sort</span><select id="ofSort"><option value="ts">Latest</option><option value="val">Largest $</option><option value="vo">Vol/OI</option></select></label>
+        </div>
+      </div>
+      <div class="feed-h"><span id="ofCount"></span></div>
+      <div class="ofl card" id="ofList"></div>
+      <p class="mb-foot">Estimated notional = contract volume × last price × 100. Aggregated daily chain activity, not individual trades or a paid real-time OPRA tape. Not investment advice.</p>
+    </div>
   </section>
 
   <!-- PEOPLE -->

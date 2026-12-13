@@ -912,32 +912,7 @@ code{border-radius:8px}
 .of-empty{padding:22px 4px;text-align:center;color:var(--mute);font-size:13px}
 @media (max-width:390px){.ofrow{gap:10px;grid-template-columns:32px minmax(0,1fr) auto}.ofrt b{font-size:14px}.ofk{padding:9px 9px}.ofk b{font-size:16px}}
 
-/* ---------- news: chat-style updates + economic calendar ---------- */
-.chat-head{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;margin:0 0 6px;border:1px solid var(--line);border-radius:18px;background:var(--card);min-width:0}
-.chat-av{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none;font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.02em;color:#fff;background:linear-gradient(145deg,#2a2a2e,#0d0d0f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.chat-who{display:flex;flex-direction:column;min-width:0;line-height:1.2}
-.chat-who b{font-size:15px;font-weight:650;letter-spacing:-.01em}
-.chat-who span{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--mute)}
-.chat-dot{width:7px;height:7px;border-radius:50%;background:var(--up);box-shadow:0 0 0 3px var(--up-bg);flex:none}
-.chat-head #newsNote{margin-left:auto;font-family:var(--mono);font-size:10.5px;letter-spacing:.03em;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.chat-head .chip-btn{width:32px;padding:0;justify-content:center}
-.chat-head .chip-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.chat-head .chip-btn.busy svg{animation:nspin .9s linear infinite}
-.chat{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:6px 0 4px;min-width:0}
-.chat .sk-row,.chat .empty{align-self:stretch;width:100%}
-.chat-day{align-self:center;margin:10px 0 4px}
-.chat-day span{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
-.bub{display:flex;flex-direction:column;gap:4px;max-width:min(86%,560px);min-width:0;padding:9px 13px 10px;border-radius:18px;border-bottom-left-radius:6px;background:#f3f3f6;border:1px solid var(--line);color:var(--ink);text-decoration:none;box-shadow:0 1px 2px rgba(16,16,14,.04);transition:transform .12s,background .12s}
-[data-theme=dark] .bub{background:#16161a;box-shadow:0 1px 2px rgba(0,0,0,.35)}
-.bub:hover{background:color-mix(in srgb,#f3f3f6 88%,var(--ink))}
-[data-theme=dark] .bub:hover{background:#1d1d22}
-.bub:active{transform:scale(.985)}
-.bub-meta{display:flex;align-items:center;gap:6px;min-width:0;font-family:var(--mono);font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
-.bub-src{font-weight:600;color:var(--ink2);white-space:nowrap}
-.bub-pill{padding:1px 6px;border-radius:6px;border:1px solid var(--line2);font-size:9.5px;white-space:nowrap}
-.bub-pill.hot{color:var(--brand-ink);border-color:var(--brand-ring)}
-.bub-time{margin-left:auto;white-space:nowrap;text-transform:none;letter-spacing:.02em}
-.bub-h{font-size:15px;line-height:1.38;font-weight:600;letter-spacing:-.005em;overflow-wrap:anywhere}
+/* ---------- news: economic calendar ---------- */
 .cal-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;min-width:0;flex-wrap:wrap}
 .cal-hi{gap:6px}
 .cal-hi.on{color:var(--ink);border-color:var(--ink);background:var(--bg2)}
@@ -955,4 +930,23 @@ code{border-radius:8px}
 .cal-row.hol .cal-m{font-weight:500;color:var(--ink2)}
 .cal-vals{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-family:var(--mono);font-size:11px;color:var(--ink2);white-space:nowrap}
 .cal-vals i{font-style:normal;color:var(--mute);font-size:9.5px;letter-spacing:.04em;text-transform:uppercase;margin-right:5px}
-@media (max-width:380px){.cal-row{padding:10px;gap:8px}.bub{max-width:92%}.chat-head #newsNote{display:none}}
+@media (max-width:380px){.cal-row{padding:10px;gap:8px}}
+
+/* ---------- options contract detail sheet ---------- */
+button.ofrow{width:100%;background:none;border-top:0;border-left:0;border-right:0;font:inherit;text-align:left;cursor:pointer}
+.ofd{min-width:0}
+.ofd-h{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding-right:40px;min-width:0}
+.ofd-t{min-width:0}.ofd-t>b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
+.ofd-v{text-align:right;display:flex;flex-direction:column;gap:2px}
+.ofd-v b{font-size:20px;font-weight:650;white-space:nowrap}.ofd-v b.c{color:var(--up)}.ofd-v b.p{color:var(--dn)}
+.ofd-v span{font-size:11px;color:var(--mute);white-space:nowrap}
+.ofd-occ{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px;color:var(--mute);min-width:0}
+.ofd-occ code{font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:2px 7px;overflow-wrap:anywhere}
+.ofd-kv .k{font-family:var(--mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
+.ofd-kv .v{font-size:17px;font-weight:600;margin-top:3px;overflow-wrap:anywhere}
+.ofd-kv .f{font-size:11.5px;color:var(--mute);margin-top:2px}
+.ofd-kv>div{background:var(--card);padding:12px 14px;min-width:0}
+.ofd-when{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:13px;color:var(--mute)}
+.ofd-when b{color:var(--ink);font-weight:600}
+.ofd-acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.ofd-acts .sbtn,.ofd-acts .chip-btn{height:40px;padding:0 18px}

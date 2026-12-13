@@ -1420,37 +1420,21 @@ function parseNews(xml) {
     return {id: g('guid') || link, title: g('title').replace(/^FinancialJuice:\s*/i, ''), link, t: Date.parse(g('pubDate')) || 0};
   }).filter(x => x.title);
 }
-const newsDayKey = d => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
-function newsDayLabel(d) {
-  const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
-  if (newsDayKey(d) === newsDayKey(now)) return 'Today';
-  if (newsDayKey(d) === newsDayKey(y)) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
-}
-const newsClock = d => d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hour12: false});
 function renderNews() {
   const el = $('#newsList'); if (!el) return;
   const it = NEWS.items;
   if (!it) { el.innerHTML = skRows(8); return; }
   if (!it.length) { el.innerHTML = empty('No headlines right now', 'Try refreshing in a minute.'); return; }
-  // chat order: oldest at the top, newest at the bottom (like incoming texts)
-  const list = it.slice().sort((a, b) => (a.t || 0) - (b.t || 0));
-  let day = '', html = '';
-  for (const x of list) {
-    const d = x.t ? new Date(x.t) : null;
-    const k = d ? newsDayKey(d) : '';
-    if (d && k !== day) { day = k; html += '<div class="chat-day"><span>' + esc(newsDayLabel(d)) + '</span></div>'; }
+  el.innerHTML = it.map(x => {
     const elite = /\bFJElite\b/i.test(x.title);
     const ti = x.title.replace(/\s*-\s*FJElite\s*$/i, '');
     const hot = /^(breaking|urgent)\b/i.test(ti) || /^[A-Z0-9 ,.'’:%$&/-]{24,}$/.test(ti);
-    html += '<a class="bub' + (hot ? ' hot' : '') + '" href="' + esc(x.link) + '" target="_blank" rel="noopener" title="' + (d ? esc(fmtUKlong(d.toISOString())) : '') + '">'
-      + '<span class="bub-meta"><span class="bub-src">FinancialJuice</span>' + (hot ? '<span class="bub-pill hot">Breaking</span>' : '') + (elite ? '<span class="bub-pill">FJElite</span>' : '')
-      + '<span class="bub-time">' + (d ? newsClock(d) + ' · ' + agoT(x.t) : '') + '</span></span>'
-      + '<span class="bub-h">' + esc(ti) + '</span></a>';
-  }
-  el.innerHTML = html;
+    return `<a class="nrow${hot ? ' hot' : ''}" href="${esc(x.link)}" target="_blank" rel="noopener">
+      <span class="nt" title="${x.t ? esc(fmtUKlong(new Date(x.t).toISOString())) : ''}">${x.t ? agoT(x.t) : ''}</span>
+      <span class="nh">${esc(ti)}${elite ? ' <i class="nel">FJElite</i>' : ''}</span></a>`;
+  }).join('');
   const n = $('#newsNote');
-  if (n) n.textContent = NEWS.at ? it.length + ' updates · ' + newsClock(new Date(NEWS.at)) : '';
+  if (n) n.textContent = NEWS.at ? `${it.length} headlines · updated ${fmtUK(new Date(NEWS.at).toISOString())}` : '';
 }
 async function loadNews(force) {
   if (!NEWS.items) { try { const c = JSON.parse(localStorage.getItem('news1') || 'null'); if (c) { NEWS.items = c.items; NEWS.at = c.at; } } catch (_) {} }
@@ -1606,12 +1590,12 @@ const ofExp = s => { const d = new Date(s + 'T12:00:00Z'); return isNaN(d) ? s :
 const ofWhen = ts => { if (!ts) return ''; const d = new Date(ts * 1000); return agoT(ts * 1000) + ' · ' + d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short'}); };
 function ofRow(x) {
   const call = x.s === 'CALL';
-  return `<a class="ofrow" href="https://finance.yahoo.com/quote/${encodeURIComponent(x.t)}/options/" target="_blank" rel="noopener">
+  return `<button type="button" class="ofrow" data-of="${esc([x.t, x.s, x.k, x.exp, x.ts].join('|'))}" aria-label="${esc(x.t)} ${esc(x.s)} ${esc(x.k)} details">
     ${logo(x.t, '', 'sm')}
     <div class="ofmid"><div class="oft"><b>${esc(x.t)}</b><span class="ofb ${call ? 'c' : 'p'}">${call ? 'CALL' : 'PUT'}</span>${x.cong ? '<span class="ofb g">Congress</span>' : ''}</div>
       <div class="ofs">$${esc(x.k)} · ${esc(ofExp(x.exp))}${x.itm ? ' · ITM' : ''}</div>
       <div class="ofs">Vol ${ofK(x.v)} · OI ${ofK(x.oi)}${x.vo != null ? ' · ' + x.vo + '×' : ''} · ${esc(ofWhen(x.ts))}</div></div>
-    <div class="ofrt"><b class="${call ? 'c' : 'p'}">${money(x.val)}</b><span>@ $${Number(x.p).toFixed(2)}${x.iv ? ' · IV ' + Math.round(x.iv) + '%' : ''}</span></div></a>`;
+    <div class="ofrt"><b class="${call ? 'c' : 'p'}">${money(x.val)}</b><span>@ $${Number(x.p).toFixed(2)}${x.iv ? ' · IV ' + Math.round(x.iv) + '%' : ''}</span></div></button>`;
 }
 function ofMode(flow) {
   const tp = $('#tradesPane'), fp = $('#flowPane');
@@ -1648,7 +1632,9 @@ async function renderHomeFlow() {
   $('#ofSort').onchange = e => { OF.sort = e.target.value; renderFlow(); };
 })();
 
-/* ============ news: Updates (chat) / Economic Calendar sub-tabs ============ */
+const newsDayKey = d => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+const newsClock = d => d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit', hour12: false});
+/* ============ news: Updates (classic list) / Economic Calendar sub-tabs ============ */
 const CAL = {d: null, p: null, cty: '', hi: false};
 function newsMode(cal) {
   const up = $('#newsUpdates'), cp = $('#calPane');
@@ -1656,7 +1642,7 @@ function newsMode(cal) {
   up.hidden = cal; cp.hidden = !cal;
   $$('#newsMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'calendar') === cal));
   const c = $('#newsCredit');
-  if (c) c.innerHTML = cal ? 'Key economic releases for this week · times in your local timezone' : 'Latest headlines via <a href="https://www.financialjuice.com" target="_blank" rel="noopener">FinancialJuice</a> · tap a message to read it there';
+  if (c) c.innerHTML = cal ? 'Key economic releases for this week · times in your local timezone' : 'Latest headlines via <a href="https://www.financialjuice.com" target="_blank" rel="noopener">FinancialJuice</a> · tap a headline to read it there';
   if (cal) renderCal();
 }
 function calLoad() {
@@ -1703,3 +1689,49 @@ async function renderCal() {
   $('#calCty').onclick = e => { const b = e.target.closest('button'); if (!b) return; CAL.cty = b.dataset.v; $$('#calCty button').forEach(x => x.classList.toggle('on', x === b)); renderCal(); };
   $('#calHigh').onclick = () => { CAL.hi = !CAL.hi; $('#calHigh').classList.toggle('on', CAL.hi); $('#calHigh').setAttribute('aria-pressed', CAL.hi); renderCal(); };
 })();
+
+/* ============ options contract detail sheet (in-app, no Yahoo redirect) ============ */
+const ofOcc = x => {  // standard OCC symbol built from the contract fields (e.g. SPY261214P00707000)
+  const [y, m, d] = String(x.exp).split('-');
+  return `${x.t}${y.slice(2)}${m}${d}${x.s === 'CALL' ? 'C' : 'P'}${String(Math.round(Number(x.k) * 1000)).padStart(8, '0')}`;
+};
+function openOption(key) {
+  const all = (OF.d && OF.d.items) || [];
+  const x = all.find(o => [o.t, o.s, o.k, o.exp, o.ts].join('|') === key);
+  if (!x) return;
+  const call = x.s === 'CALL';
+  const when = x.ts ? new Date(x.ts * 1000).toLocaleString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
+  const expD = new Date(x.exp + 'T12:00:00Z');
+  const expL = isNaN(expD) ? x.exp : expD.toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
+  openSheet(`<div class="ofd">
+    <div class="ofd-h">${logo(x.t, '', 'sm')}<div class="ofd-t"><b>${esc(x.t)}</b>
+      <div class="oft"><span class="ofb ${call ? 'c' : 'p'}">${call ? 'CALL' : 'PUT'}</span><span class="ofb g">${x.itm ? 'ITM' : 'OTM'}</span>${x.cong ? '<span class="ofb g">Congress 30d</span>' : ''}</div></div>
+      <div class="ofd-v"><b class="${call ? 'c' : 'p'}">${money(x.val)}</b><span>Notional flow</span></div></div>
+    <div class="ofd-occ"><span>Contract</span><code>${esc(ofOcc(x))}</code></div>
+    <div class="kv ofd-kv">
+      <div><div class="k">Last price</div><div class="v">$${Number(x.p).toFixed(2)}</div><div class="f">per share · ×100 per contract</div></div>
+      <div><div class="k">Underlying</div><div class="v">${x.u != null ? '$' + Number(x.u).toFixed(2) : '—'}</div><div class="f">${esc(x.t)} price when captured</div></div>
+      <div><div class="k">Strike</div><div class="v">$${esc(x.k)}</div></div>
+      <div><div class="k">Expiry</div><div class="v">${esc(expL)}</div></div>
+      <div><div class="k">Volume</div><div class="v">${Number(x.v || 0).toLocaleString('en-US')}</div></div>
+      <div><div class="k">Open interest</div><div class="v">${Number(x.oi || 0).toLocaleString('en-US')}</div></div>
+      <div><div class="k">Vol / OI</div><div class="v">${x.vo != null ? x.vo + '×' : '—'}</div><div class="f">volume vs existing open interest</div></div>
+      <div><div class="k">Implied volatility</div><div class="v">${x.iv ? x.iv + '%' : '—'}</div></div>
+    </div>
+    <div class="ofd-when"><span>Last trade</span><b>${esc(when)}</b></div>
+    <div class="ofd-acts"><button type="button" class="sbtn pc-on" id="ofdCong" data-t="${esc(x.t)}">View Congress trades</button><button type="button" class="chip-btn" id="ofdClose">Close</button></div>
+    <p class="fine">Notable activity estimated from Yahoo Finance options chains (volume × last price × 100) when the site data was last refreshed; not a paid real-time OPRA tape. Not investment advice.</p>
+  </div>`);
+}
+document.addEventListener('click', e => {
+  const row = e.target.closest('.ofrow[data-of]');
+  if (row) { e.preventDefault(); openOption(row.dataset.of); return; }
+  if (e.target.closest('#ofdClose')) { closeSheet(false); return; }
+  const c = e.target.closest('#ofdCong');
+  if (c) {
+    closeSheet(false);
+    F.ticker = c.dataset.t; F.offset = 0; F.loaded = true;
+    if (location.hash !== '#trades') location.hash = '#trades'; else ofMode(false);
+    loadFeed();
+  }
+});

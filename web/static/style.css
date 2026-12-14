@@ -950,3 +950,51 @@ button.ofrow{width:100%;background:none;border-top:0;border-left:0;border-right:
 .ofd-when b{color:var(--ink);font-weight:600}
 .ofd-acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
 .ofd-acts .sbtn,.ofd-acts .chip-btn{height:40px;padding:0 18px}
+
+/* ---------- g13: spring sheet, view transitions, sliding tabs, skeletons, polish ---------- */
+.sheet-wrap{animation:none;opacity:0;transition:opacity .3s ease}
+.sheet-wrap.open{opacity:1}
+.sheet{animation:none;transform:translateY(100%);transition:transform .4s cubic-bezier(.32,.72,0,1);will-change:transform;overscroll-behavior:contain}
+.sheet-wrap.open .sheet{transform:translateY(0)}
+.sheet.dragging{transition:none!important;user-select:none}
+.grab{position:relative;touch-action:none;cursor:grab}
+.grab::before{content:"";position:absolute;left:-40px;right:-40px;top:-14px;bottom:-12px}
+.sheet{touch-action:pan-y}
+@media (min-width:861px){.sheet-wrap .sheet{transform:translateY(24px) scale(.98)}.sheet-wrap.open .sheet{transform:none}}
+@media (prefers-reduced-motion:reduce){.sheet-wrap,.sheet{transition:none!important}}
+
+.view.v-in{animation:vIn .26s cubic-bezier(.32,.72,0,1)}
+@keyframes vIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.tabs{position:relative}
+.tabs.has-ind a.on::after{display:none}
+.tab-ind{position:absolute;left:0;bottom:-2px;height:2px;width:0;border-radius:2px;background:var(--brand-ui);pointer-events:none;opacity:0;
+  transition:transform .34s cubic-bezier(.32,.72,0,1),width .34s cubic-bezier(.32,.72,0,1),opacity .2s}
+
+/* skeleton rows shaped like trade rows (avatar + 3 lines + amount), same height as .trow */
+.sk-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-items:start;height:auto;min-height:84px;padding:16px 0;background:none;animation:none;box-sizing:border-box}
+.sk-row i{display:block;border-radius:6px;background:linear-gradient(90deg,var(--bg2),var(--card2),var(--bg2));background-size:200% 100%;animation:sk 1.4s infinite}
+.sk-row .sk-av{width:40px;height:40px;border-radius:50%}
+.sk-row .sk-l{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+.sk-row .sk-l i:nth-child(1){height:14px;width:62%}
+.sk-row .sk-l i:nth-child(2){height:11px;width:44%}
+.sk-row .sk-l i:nth-child(3){height:9px;width:78%;margin-top:2px}
+.sk-row .sk-r{width:58px;height:14px;margin-top:3px}
+.sk-row.sk-news{grid-template-columns:44px minmax(0,1fr);column-gap:12px;min-height:0;padding:14px 0}
+.sk-row.sk-news .sk-t{width:30px;height:10px;margin-top:4px}
+.sk-row.sk-news .sk-l i:nth-child(1){height:13px;width:92%}
+.sk-row.sk-news .sk-l i:nth-child(2){height:13px;width:60%}
+@media (prefers-reduced-motion:reduce){.sk-row i{animation:none}}
+
+/* number pop-in */
+.cu-pop{display:inline-block;animation:cuPop .45s cubic-bezier(.32,.72,0,1)}
+@keyframes cuPop{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:none}}
+
+/* polish: long names, tabular money, empty states */
+.trow .l2,.pcard .nm,.pcard .mt,.pcard-s .nm,.ofmid .oft b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.trow .r .amt,.ofrt b,.ofk b,.ofd-v b,.kpi .v,.today .td-g b,.mbrow .r{font-variant-numeric:tabular-nums}
+.trow .mid,.ofmid{min-width:0}
+.pcard .pm{min-width:0}
+.empty .lnk{display:inline;padding:0;border:0;background:none;color:var(--brand-ink);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.nlist .empty,.tlist .empty{padding:36px 16px}
+

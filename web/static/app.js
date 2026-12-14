@@ -266,7 +266,8 @@ function tradeRow(t, showWho = true) {
     <div class="l3"><span class="dates" title="Trade date → disclosure date">${fmtD(t.tx_date)} → ${fmtD(t.disclosure_date)}</span>${lagTag(t)}${px}<span class="ago">${ago(t.disclosure_date).replace("Yesterday", "1d ago")}</span></div>
   </button>`;
 }
-const skRows = n => Array(n).fill('<div class="sk-row"></div>').join('');
+const skRows = n => Array(n).fill('<div class="sk-row" aria-hidden="true"><i class="sk-av"></i><span class="sk-l"><i></i><i></i><i></i></span><i class="sk-r"></i></div>').join('');
+const skNews = n => Array(n).fill('<div class="sk-row sk-news" aria-hidden="true"><i class="sk-t"></i><span class="sk-l"><i></i><i></i></span></div>').join('');
 const empty = (a, b) => `<div class="empty"><b>${a}</b>${b}</div>`;
 
 /* ============ charts ============ */
@@ -294,7 +295,10 @@ function sparkSVG(vals, up) {
 let baseView = 'home', statusData = null, lastSeen = null;
 const VIEWS = ['home', 'trades', 'people', 'news', 'alerts', 'pol', 'mb', 'stock', 'un', 'und', 'gm', 'rc'];
 function showView(v) {
+  const prevV = VIEWS.find(x => !$('#v-' + x).hidden);
   VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; });
+  if (prevV && prevV !== v) { const nv = $('#v-' + v); nv.classList.remove('v-in'); void nv.offsetWidth; nv.classList.add('v-in'); }
+  tabsInd();
   document.body.classList.toggle('on-pol', v === 'pol');
   const nav = v === 'pol' || v === 'stock' || v === 'rc' ? null : v === 'mb' || v === 'gm' ? 'home' : v;
   $$('#tabs a, #dock a').forEach(a => a.classList.toggle('on', a.dataset.v === nav));
@@ -622,8 +626,10 @@ async function loadHome() {
     const top = list.filter(p => isPol(p) && p.n_priced >= 5).sort((a, b) => b.value - a.value).slice(0, isWide() ? 8 : 6);
     $('#homeGrid').innerHTML = top.map(p => portfolioCard(p, p)).join('');
     $('#homeTrades').innerHTML = skRows(5);
-    const d = await api('/api/trades?limit=5&sort=disclosure_date');
-    $('#homeTrades').innerHTML = d.trades.map(t => tradeRow(t)).join('');
+    try {
+      const d = await api('/api/trades?limit=5&sort=disclosure_date');
+      $('#homeTrades').innerHTML = d.trades.map(t => tradeRow(t)).join('') || empty('No recent trades yet', 'New disclosures show up here after the next refresh.');
+    } catch (e) { $('#homeTrades').innerHTML = empty('Couldn\'t load recent trades', 'Check your connection, then reopen the app.'); }
   }
 }
 $$('#perfPills button').forEach(b => b.onclick = () => { $$('#perfPills button').forEach(x => x.classList.toggle('on', x === b)); H.period = b.dataset.v; $('#perfAll').href = '#people:ret:' + H.period; loadHome(); });
@@ -658,7 +664,9 @@ function feedParams() {
 async function loadFeed(append = false) {
   if (!append) { F.offset = 0; $('#feed').innerHTML = skRows(8); }
   const seq = ++F.seq;
-  const d = await api('/api/trades?' + feedParams());
+  let d;
+  try { d = await api('/api/trades?' + feedParams()); }
+  catch (e) { if (seq === F.seq && !append) { $('#feed').innerHTML = empty('Couldn\'t load trades', 'Check your connection and try again. <button type="button" class="lnk" data-retry-feed>Retry</button>'); $('#more').hidden = true; } return; }
   if (seq !== F.seq) return;
   d.trades.forEach(t => trades.set(t.uid, t));
   F.total = d.total;
@@ -671,7 +679,7 @@ async function loadFeed(append = false) {
     : F.chamber === 'Institution'
     ? `<p class="set-note feed-caveat">Inferred quarter-over-quarter changes from SEC Form 13F — a delayed snapshot of US-listed long positions only (no shorts, most private or non-US assets, or actual trade tickets), filed up to 45 days after quarter-end. The Public Investment Fund 13F is not PIF’s whole book and not MBS’s personal account. Not investment advice.</p>`
     : '';
-  if (!append) $('#feed').innerHTML = cave + (html || (qv ? empty(`No trades match “${esc(qv)}” ${F.range === 'all' ? 'at all' : lbl}`, F.range === 'all' ? 'Try a ticker (GOOGL), a company (Google) or a person’s or fund’s name.' : 'Try a wider date range like 1 year or All, or fewer filters.') : empty('No trades match', 'Try a wider date range or fewer filters.')));
+  if (!append) $('#feed').innerHTML = cave + (html || (qv ? empty(`No trades match “${esc(qv)}” ${F.range === 'all' ? 'at all' : lbl}`, (F.range === 'all' ? 'Try a ticker (GOOGL), a company (Google) or a person’s or fund’s name. ' : 'Try a wider date range like 1 year or All, or fewer filters. ') + '<button type="button" class="lnk" data-reset-feed>Reset filters</button>') : empty('No trades match these filters', 'Try a wider date range or fewer filters. <button type="button" class="lnk" data-reset-feed>Reset filters</button>')));
   const newN = d.trades.filter(isNew).length;
   $('#feedCount').innerHTML = `<span><b>${d.total.toLocaleString()}</b> trades ${$('#dateField').value === 'tx_date' ? 'made' : 'disclosed'} ${lbl}${newN && !append ? ` · <span style="color:var(--blue);font-weight:600">${newN} new since your last visit</span>` : ''}</span>`;
   $('#tickChip').innerHTML = (F.ticker ? `<button class="chip-btn" id="clrTick">${esc(F.ticker)} ✕</button>` : '') + (F.newSince ? `<button class="chip-btn" id="clrNew">New since last visit ✕</button>` : '');
@@ -1008,13 +1016,83 @@ function openMirror() {
 }
 
 /* ============ sheets ============ */
-function openSheet(html) { $('#sheetBody').innerHTML = html; $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; $('.sheet').scrollTop = 0; }
-function closeSheet(updateHash = true) {
-  if ($('#sheet').hidden) return;
-  $('#sheet').hidden = true; document.body.style.overflow = '';
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (updateHash && (h.startsWith('t=') || h.startsWith('x='))) history.back();
+const SH = {closing: false, timer: 0, hash: true, drag: null};
+const shRM = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.rm === '1';
+function openSheet(html) {
+  const w = $('#sheet'), sh = w.querySelector('.sheet');
+  $('#sheetBody').innerHTML = html;
+  clearTimeout(SH.timer); SH.closing = false;
+  sh.style.transition = ''; sh.style.transform = ''; w.style.transition = ''; w.style.opacity = '';
+  document.body.style.overflow = 'hidden';
+  if (w.hidden) {  // fresh open: start off-screen, then spring in (reopening mid-close reverses from where it is)
+    w.classList.remove('open'); w.hidden = false; void sh.offsetHeight;
+    if (shRM()) w.classList.add('open'); else requestAnimationFrame(() => requestAnimationFrame(() => { if (!SH.closing) w.classList.add('open'); }));
+  } else w.classList.add('open');
+  sh.scrollTop = 0;
 }
+function closeSheet(updateHash = true) {
+  const w = $('#sheet');
+  if (w.hidden || SH.closing) return;
+  SH.closing = true; SH.hash = updateHash;
+  const sh = w.querySelector('.sheet');
+  sh.style.transition = ''; sh.style.transform = ''; w.style.transition = ''; w.style.opacity = '';
+  w.classList.remove('open');
+  const fin = () => { if (!SH.closing) return; SH.closing = false; sheetFinish(); };
+  if (shRM()) fin(); else { clearTimeout(SH.timer); SH.timer = setTimeout(fin, 420); }
+}
+function sheetFinish() {
+  const w = $('#sheet');
+  w.hidden = true; document.body.style.overflow = '';
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (SH.hash && (h.startsWith('t=') || h.startsWith('x='))) history.back();
+}
+/* drag-to-dismiss from the grab handle / top of the sheet */
+(() => {
+  const w = $('#sheet'), sh = w.querySelector('.sheet');
+  sh.addEventListener('pointerdown', e => {
+    if (e.button || SH.closing || !w.classList.contains('open')) return;
+    const r = sh.getBoundingClientRect();
+    const onHandle = e.target.closest('.grab') || (e.clientY - r.top < 44 && !e.target.closest('button,a,input,select'));
+    if (!onHandle || sh.scrollTop > 0) return;
+    SH.drag = {id: e.pointerId, y0: e.clientY, y: e.clientY, t: performance.now(), v: 0, dy: 0, on: false};
+  });
+  sh.addEventListener('pointermove', e => {
+    const g = SH.drag; if (!g || g.id !== e.pointerId) return;
+    const dy = e.clientY - g.y0;
+    if (!g.on) {
+      if (dy < 6) { if (dy < -6) SH.drag = null; return; }
+      g.on = true; try { sh.setPointerCapture(e.pointerId); } catch (_) {}
+      sh.style.transition = 'none'; w.style.transition = 'none'; sh.classList.add('dragging');
+    }
+    const now = performance.now(), dt = now - g.t;
+    if (dt > 0) g.v = (e.clientY - g.y) / dt;
+    g.y = e.clientY; g.t = now;
+    g.dy = Math.max(0, dy);
+    sh.style.transform = 'translateY(' + g.dy + 'px)';
+    w.style.opacity = String(Math.max(0.15, 1 - g.dy / (sh.offsetHeight || 1)));
+    if (e.cancelable) e.preventDefault();
+  }, {passive: false});
+  const end = (e, cancel) => {
+    const g = SH.drag; if (!g || g.id !== e.pointerId) return;
+    SH.drag = null; if (!g.on) return;
+    sh.classList.remove('dragging');
+    sh.style.transition = ''; w.style.transition = '';
+    const stale = performance.now() - g.t > 80;
+    if (!cancel && (g.dy > sh.offsetHeight * 0.25 || (!stale && g.v > 0.6 && g.dy > 24))) {
+      // close, continuing from where the finger left the sheet
+      const from = g.dy, op = w.style.opacity;
+      sh.style.transform = ''; w.style.opacity = '';
+      closeSheet();
+      sh.style.transition = 'none'; sh.style.transform = 'translateY(' + from + 'px)'; w.style.transition = 'none'; w.style.opacity = op;
+      void sh.offsetHeight;
+      sh.style.transition = ''; sh.style.transform = ''; w.style.transition = ''; w.style.opacity = '';
+    } else {  // snap back
+      sh.style.transform = ''; w.style.opacity = '';
+    }
+  };
+  sh.addEventListener('pointerup', e => end(e, false));
+  sh.addEventListener('pointercancel', e => end(e, true));
+})();
 function rangeBar(t) {
   const close = t.est_price;
   if (close == null) return `<div class="rng none">${!t.ticker ? (t.asset_type === 'BOND' ? 'Bond, no market price' : 'Not exchange-listed') : 'No price for that day'}</div>`;
@@ -1423,7 +1501,7 @@ function parseNews(xml) {
 function renderNews() {
   const el = $('#newsList'); if (!el) return;
   const it = NEWS.items;
-  if (!it) { el.innerHTML = skRows(8); return; }
+  if (!it) { el.innerHTML = skNews(8); return; }
   if (!it.length) { el.innerHTML = empty('No headlines right now', 'Try refreshing in a minute.'); return; }
   el.innerHTML = it.map(x => {
     const elite = /\bFJElite\b/i.test(x.title);
@@ -1734,4 +1812,70 @@ document.addEventListener('click', e => {
     if (location.hash !== '#trades') location.hash = '#trades'; else ofMode(false);
     loadFeed();
   }
+});
+
+/* ============ g13: count-up / pop-in numbers, desktop tab indicator, empty-state actions ============ */
+const CU = new WeakMap();
+const cuRM = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.rm === '1';
+function countUp(el, raw, fmt) {
+  if (!el || raw == null || !isFinite(raw)) return;
+  const prev = CU.get(el); CU.set(el, raw);
+  if (prev === raw || cuRM()) return;
+  const from = prev == null ? 0 : prev, t0 = performance.now(), dur = 700;
+  const step = now => {
+    if (CU.get(el) !== raw) return;
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(from + (raw - from) * e);
+    if (k < 1) requestAnimationFrame(step); else el.textContent = fmt(raw);
+  };
+  requestAnimationFrame(step);
+}
+function cuText(el) {  // count up a plain formatted number already in the element ("1,234", "+12.3%", "$4.2M")
+  if (!el || !(el.childNodes.length === 1 && el.firstChild.nodeType === 3)) return;
+  const txt = el.textContent.trim();
+  const m = txt.match(/^([^\d-]*)(-?[\d,]*\.?\d+)(.*)$/);
+  if (!m) return;
+  const dec = (m[2].split('.')[1] || '').length, comma = m[2].includes(',');
+  countUp(el, parseFloat(m[2].replace(/,/g, '')), v => m[1] + (comma ? v.toLocaleString('en-US', {minimumFractionDigits: dec, maximumFractionDigits: dec}) : v.toFixed(dec)) + m[3]);
+}
+function animateHomeNums() { $$('#heroCards .hcard b, #today .td-g b').forEach(cuText); }
+(() => {
+  if (!('MutationObserver' in window)) return;
+  let q = 0;
+  const mo = new MutationObserver(() => { cancelAnimationFrame(q); q = requestAnimationFrame(animateHomeNums); });
+  ['heroCards', 'today'].map(id => document.getElementById(id)).filter(Boolean).forEach(r => mo.observe(r, {childList: true}));
+  // Options Flow notionals: pop in on first render, count up when the same contract's value changes
+  const seen = new Map();
+  const run = () => {
+    $$('#ofList .ofrow, #homeFlow .ofrow').forEach(row => {
+      const b = row.querySelector('.ofrt b'); if (!b) return;
+      const key = row.dataset.of, txt = b.textContent, prev = seen.get(key);
+      if (prev === txt) return;
+      seen.set(key, txt);
+      b.classList.remove('cu-pop'); void b.offsetWidth; b.classList.add('cu-pop');
+    });
+    $$('#ofKpis .ofk b').forEach(cuText);
+  };
+  let q2 = 0;
+  ['ofList', 'homeFlow', 'ofKpis'].map(id => document.getElementById(id)).filter(Boolean)
+    .forEach(r => new MutationObserver(() => { cancelAnimationFrame(q2); q2 = requestAnimationFrame(run); }).observe(r, {childList: true}));
+})();
+
+/* desktop top tabs: sliding underline indicator (the mobile dock already has its springy blob) */
+function tabsInd() {
+  const t = $('#tabs'); if (!t || !t.offsetWidth) return;
+  let ind = t.querySelector('.tab-ind');
+  if (!ind) { ind = document.createElement('i'); ind.className = 'tab-ind'; ind.setAttribute('aria-hidden', 'true'); t.appendChild(ind); t.classList.add('has-ind'); }
+  const on = t.querySelector('a.on');
+  if (!on) { ind.style.opacity = '0'; return; }
+  ind.style.opacity = '1';
+  ind.style.width = on.offsetWidth + 'px';
+  ind.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+}
+addEventListener('resize', () => tabsInd());
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tabsInd());
+
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-reset-feed]')) { e.preventDefault(); $('#reset').click(); }
+  if (e.target.closest('[data-retry-feed]')) { e.preventDefault(); loadFeed(); }
 });

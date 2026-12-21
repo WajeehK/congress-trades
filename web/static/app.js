@@ -320,6 +320,7 @@ function route() {
   else if (h === 'favourites' || h === 'favorites' || h === 'favs') { history.replaceState(null, '', '#people'); v = 'people'; }
   else if (h === 'settings') v = 'alerts';
   else if (h === 'trades:flow') v = 'trades';
+  else if (h === 'trades:targets') v = 'trades';
   else if (h === 'news:calendar' || h === 'news:updates') v = 'news';
   else if (h === 'trades:new') { v = 'trades'; F.newSince = prevVisit; F.loaded = false; }
   else if (h === 'mostbought') v = 'mb';
@@ -337,7 +338,7 @@ function route() {
   if (v === 'home') loadHome(); renderHomeFlow();
   if (v === 'mb' && !MB.loaded) loadMostBought();
   if (v === 'trades' && !F.loaded) { F.loaded = true; loadKpis(); loadFeed(); }
-  if (v === 'trades') ofMode(h === 'trades:flow');
+  if (v === 'trades') ofMode(h === 'trades:flow' ? 'flow' : h === 'trades:targets' ? 'targets' : 'trades');
   if (v === 'people') loadPeople();
   if (v === 'news') { newsMode(h === 'news:calendar'); if (h !== 'news:calendar') loadNews(false); } else stopNews();
   if (v === 'alerts') renderAlerts();
@@ -1151,6 +1152,11 @@ async function openStock(tk) {
   ST.mb = {};
   await Promise.all(['90', '365'].map(async w => { try { const m = await api(`/api/most_bought?days=${w}&etf=1`); const i = m.items.findIndex(x => x.ticker === tk); if (i >= 0) ST.mb[w] = {rank: i + 1, ...m.items[i]}; } catch (e) {} }));
   if (ST.t === tk) renderStock();
+  atLoad().then(() => {  // subtle consensus target pill -> opens the in-app analyst targets sheet
+    const box = $('#stAt'); if (!box || ST.t !== tk) return;
+    const x = ((AT.d && AT.d.items) || []).find(i => i.t === tk);
+    if (x) box.innerHTML = `<button type="button" class="at-pill" data-at="${esc(tk)}">Analyst avg target <b>${atPx(x.mean)}</b> <span class="${x.up >= 0 ? 'c' : 'p'}">${atPct(x.up)}</span></button>`;
+  });
 }
 const ST_RANGES = {'3M': 91, '1Y': 365, '3Y': 1095, 'ALL': 1e5};
 function stRange() {
@@ -1207,6 +1213,7 @@ function renderStock() {
   const mb = w => ST.mb[w] ? `<b>#${ST.mb[w].rank}</b><span>${ST.mb[w].n_pols} politician${ST.mb[w].n_pols === 1 ? '' : 's'} · ${ST.mb[w].n_buys} buys</span>` : `<b>—</b><span>not bought</span>`;
   $('#v-stock').innerHTML = `<div class="mbp-top"><button class="ib" data-back aria-label="Back">${I.back}</button></div>
     <div class="st-head">${logo(tk, '', '', name)}<div class="st-t"><h1>${esc(tk)}</h1><div class="mute">${esc(name)}</div></div><button class="st-star ${watching().includes(tk) ? 'on' : ''}" id="stStar" aria-label="Watch ${esc(tk)}">${STAR(watching().includes(tk))}<span>${watching().includes(tk) ? 'Watching' : 'Watch'}</span></button></div>
+    <div id="stAt"></div>
     <div class="st-px"><b>${cur != null ? usd(cur) : '—'}</b>${ch != null ? `<span class="${ch >= 0 ? 'up' : 'dn'}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(2)}% <small class="mute">${ST.range === 'ALL' ? 'all' : ST.range}</small></span>` : ''}</div>
     ${(() => { const ds = EARN.m[tk.replace('-', '.')] || [], td = todayISO(), past = ds.filter(d => d <= td), next = ds.find(d => d > td); return ds.length ? `<p class="st-earn"><span>Earnings</span>${past.length ? `last ${fmtDY(past[past.length - 1])}` : ''}${past.length && next ? ' · ' : ''}${next ? `next <b>${fmtDY(next)}</b>` : ''}</p>` : ''; })()}
     <div class="card st-chart"><div id="stChart"></div><div class="st-pop card" id="stPop" hidden></div>
@@ -1676,11 +1683,13 @@ function ofRow(x) {
     <div class="ofrt"><b class="${call ? 'c' : 'p'}">${money(x.val)}</b><span>@ $${Number(x.p).toFixed(2)}${x.iv ? ' · IV ' + Math.round(x.iv) + '%' : ''}</span></div></button>`;
 }
 function ofMode(flow) {
-  const tp = $('#tradesPane'), fp = $('#flowPane');
+  const mode = flow === true ? 'flow' : flow === false ? 'trades' : (flow || 'trades');
+  const tp = $('#tradesPane'), fp = $('#flowPane'), ap = $('#targetsPane');
   if (!tp || !fp) return;
-  tp.hidden = flow; fp.hidden = !flow;
-  $$('#tradeMode button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'flow') === flow));
-  if (flow) renderFlow();
+  tp.hidden = mode !== 'trades'; fp.hidden = mode !== 'flow'; if (ap) ap.hidden = mode !== 'targets';
+  $$('#tradeMode button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+  if (mode === 'flow') renderFlow();
+  if (mode === 'targets') renderTargets();
 }
 async function renderFlow() {
   await ofLoad();
@@ -1703,11 +1712,100 @@ async function renderHomeFlow() {
 }
 (() => {
   const m = $('#tradeMode'); if (!m) return;
-  m.onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = b.dataset.v === 'flow' ? '#trades:flow' : '#trades'; if (location.hash !== h) location.hash = h; else ofMode(b.dataset.v === 'flow'); };
+  m.onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = b.dataset.v === 'flow' ? '#trades:flow' : b.dataset.v === 'targets' ? '#trades:targets' : '#trades'; if (location.hash !== h) location.hash = h; else ofMode(b.dataset.v); };
   $('#ofSide').onclick = e => { const b = e.target.closest('button'); if (!b) return; OF.side = b.dataset.v; $$('#ofSide button').forEach(x => x.classList.toggle('on', x === b)); renderFlow(); };
   $('#ofCong').onclick = () => { OF.cong = !OF.cong; $('#ofCong').classList.toggle('on', OF.cong); $('#ofCong').setAttribute('aria-pressed', OF.cong); renderFlow(); };
   $('#ofQ').oninput = e => { OF.q = e.target.value.trim(); renderFlow(); };
   $('#ofSort').onchange = e => { OF.sort = e.target.value; renderFlow(); };
+})();
+
+
+/* ============ analyst targets (Wall Street consensus + each firm's price target) ============ */
+const AT = {d: null, p: null, q: '', sort: 'up'};
+function atLoad() {
+  if (!AT.p) AT.p = fetch('data/analyst_targets.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null).then(d => (AT.d = d && Array.isArray(d.items) ? d : {items: []}));
+  return AT.p;
+}
+const atPx = v => v == null ? '—' : '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const atPct = v => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+const atDate = s => { const d = new Date(s + 'T12:00:00Z'); return isNaN(d) ? (s || '') : d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}); };
+function atUpside(target, price) { return target != null && price ? (target - price) / price * 100 : null; }
+function atRange(x) {  // low–high target range with markers for the current price and the average target
+  const lo = x.low, hi = x.high;
+  if (lo == null || hi == null || hi <= lo) return '';
+  const pos = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  const a = pos(Math.min(x.price, x.mean)), b = pos(Math.max(x.price, x.mean));
+  return `<div class="at-range" aria-hidden="true"><div class="at-track"><i class="at-fill" style="left:${a}%;width:${Math.max(1, b - a)}%"></i>
+      <i class="at-mean" style="left:${pos(x.mean)}%"></i><i class="at-cur" style="left:${pos(x.price)}%"></i></div>
+    <div class="at-rl"><span>Low ${atPx(lo)}</span><span>High ${atPx(hi)}</span></div></div>`;
+}
+function atCard(x) {
+  const up = x.up >= 0;
+  return `<button type="button" class="atcard card" data-at="${esc(x.t)}" aria-label="${esc(x.t)} analyst targets">
+    <div class="at-top">${logo(x.t, '', 'sm')}<div class="at-id"><b>${esc(x.t)}</b><span>${esc(x.name || '')}</span></div>
+      <div class="at-up ${up ? 'c' : 'p'}"><b>${atPct(x.up)}</b><span>${up ? 'upside' : 'downside'}</span></div></div>
+    <div class="at-nums"><div><span>Price</span><b>${atPx(x.price)}</b></div><div><span>Avg target</span><b class="at-mean-v">${atPx(x.mean)}</b></div>
+      <div><span>Consensus</span><b>${esc(x.rating || '—')}</b></div></div>
+    ${atRange(x)}
+    <div class="at-foot"><span>${x.n ? x.n + ' analysts' : ''}${x.firms && x.firms.length ? ' · ' + x.firms.length + ' firm targets' : ''}</span><span>${x.latest ? 'Latest ' + esc(atDate(x.latest)) : ''}</span></div>
+  </button>`;
+}
+async function renderTargets() {
+  await atLoad();
+  const all = AT.d.items;
+  const ups = all.filter(x => x.up > 0).length;
+  $('#atKpis').innerHTML = `<div class="ofk"><span>Stocks covered</span><b>${all.length}</b></div><div class="ofk"><span>Target above price</span><b class="c">${ups}</b></div><div class="ofk"><span>Firm targets</span><b>${all.reduce((a, x) => a + ((x.firms || []).length), 0).toLocaleString('en-US')}</b></div>`;
+  if (AT.d.updated_at) $('#atSub').textContent = 'Average analyst consensus and each firm’s own price target · updated ' + new Date(AT.d.updated_at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+  const q = AT.q.toUpperCase();
+  let L = all.filter(x => !q || x.t.includes(q) || (x.name || '').toUpperCase().includes(q));
+  const s = AT.sort;
+  L = L.slice().sort((a, b) => s === 'recent' ? String(b.latest || '').localeCompare(String(a.latest || '')) : s === 'covered' ? (b.n || 0) - (a.n || 0) : s === 'az' ? a.t.localeCompare(b.t) : b.up - a.up);
+  $('#atCount').textContent = L.length ? `${L.length} stock${L.length === 1 ? '' : 's'}` : '';
+  $('#atList').innerHTML = L.length ? L.map(atCard).join('') : `<div class="of-empty">${all.length ? 'No stocks match your search.' : 'Analyst targets are unavailable right now. They refresh with the next data update.'}</div>`;
+}
+function openTargets(t) {
+  const x = ((AT.d && AT.d.items) || []).find(i => i.t === t);
+  if (!x) return;
+  const up = x.up >= 0;
+  const firms = (x.firms || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const rows = firms.map(f => {
+    const u = atUpside(f.target, x.price);
+    const badge = f.action || f.rating || '';
+    const tone = /upgrade|raises|initiat/i.test(badge) ? 'c' : /downgrade|lowers/i.test(badge) ? 'p' : '';
+    return `<div class="atf">
+      <div class="atf-l"><b>${esc(f.firm)}</b><span>${f.analyst ? esc(f.analyst) + ' · ' : ''}${esc(atDate(f.date))}${f.target_date ? ' · target set ' + esc(atDate(f.target_date)) : ''}</span></div>
+      <div class="atf-b">${badge ? `<span class="ofb ${tone || 'g'}">${esc(badge)}</span>` : ''}${f.rating ? `<span class="atf-r">${esc(f.rating)}</span>` : ''}</div>
+      <div class="atf-r2"><b>${f.prior ? `<s>${atPx(f.prior)}</s> → ` : ''}${atPx(f.target)}</b><span class="${u >= 0 ? 'c' : 'p'}">${atPct(u)}</span></div>
+    </div>`;
+  }).join('');
+  openSheet(`<div class="ofd atd">
+    <div class="ofd-h">${logo(x.t, '', 'sm')}<div class="ofd-t"><b>${esc(x.t)}</b><div class="at-name">${esc(x.name || '')}</div></div>
+      <div class="ofd-v"><b class="${up ? 'c' : 'p'}">${atPct(x.up)}</b><span>vs avg target</span></div></div>
+    <div class="kv ofd-kv at-kv">
+      <div><div class="k">Current price</div><div class="v">${atPx(x.price)}</div></div>
+      <div><div class="k">Avg target</div><div class="v">${atPx(x.mean)}</div><div class="f">${x.median != null ? 'Median ' + atPx(x.median) : ''}</div></div>
+      <div><div class="k">Consensus</div><div class="v">${esc(x.rating || '—')}</div><div class="f">${x.n ? x.n + ' analysts' : ''}</div></div>
+      <div><div class="k">High / low</div><div class="v">${atPx(x.high)} / ${atPx(x.low)}</div></div>
+    </div>
+    ${atRange(x)}
+    <div class="at-legend"><span><i class="at-cur"></i>Current price</span><span><i class="at-mean"></i>Average target</span></div>
+    <div class="atf-h"><b>Each firm’s price target</b><span>${firms.length} firm${firms.length === 1 ? '' : 's'} · newest first</span></div>
+    <div class="atf-list">${rows || '<div class="of-empty">No individual firm targets published for this stock.</div>'}</div>
+    <div class="ofd-acts"><button type="button" class="sbtn pc-on" id="atCong" data-t="${esc(x.t)}">View trades in ${esc(x.t)}</button><button type="button" class="chip-btn" id="atClose">Close</button></div>
+    <p class="fine">Consensus from Yahoo Finance. Individual firm targets: each firm’s latest published target from Yahoo Finance rating history and StockAnalysis.com (TipRanks), last 12 months. Analyst targets are opinions. Not investment advice.</p>
+  </div>`);
+}
+(() => {
+  const so = $('#atSort'); if (!so) return;
+  so.onclick = e => { const b = e.target.closest('button'); if (!b) return; AT.sort = b.dataset.v; $$('#atSort button').forEach(x => x.classList.toggle('on', x === b)); renderTargets(); };
+  $('#atQ').oninput = e => { AT.q = e.target.value.trim(); renderTargets(); };
+  document.addEventListener('click', e => {
+    const c = e.target.closest('[data-at]');
+    if (c) { e.preventDefault(); atLoad().then(() => openTargets(c.dataset.at)); return; }
+    if (e.target.closest('#atClose')) { closeSheet(false); return; }
+    const g = e.target.closest('#atCong');
+    if (g) { closeSheet(false); F.ticker = g.dataset.t; F.offset = 0; F.loaded = true; if (location.hash !== '#trades') location.hash = '#trades'; else ofMode('trades'); loadFeed(); }
+  });
 })();
 
 const newsDayKey = d => d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();

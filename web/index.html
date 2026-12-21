@@ -155,7 +155,7 @@ later(skip,12000);
   </section>
 
   <section class="view" id="v-trades" hidden>
-    <div class="pills wide of-mode" id="tradeMode" role="tablist" aria-label="Trades view"><button type="button" data-v="trades" class="on">Trades</button><button type="button" data-v="flow">Options Flow</button></div>
+    <div class="pills wide of-mode" id="tradeMode" role="tablist" aria-label="Trades view"><button type="button" data-v="trades" class="on">Trades</button><button type="button" data-v="flow">Options Flow</button><button type="button" data-v="targets">Analyst Targets</button></div>
     <div id="tradesPane">
     <div class="page-h"><div class="eyebrow">Latest disclosures</div><h1>Trades</h1><p class="credit">House Clerk · Senate eFD · OGE · SEC Form 4 · SEC 13F · newest Senate trades via <a href="https://www.bargo.ai/free-apis/congress" target="_blank" rel="noopener">Bargo</a></p></div>
     <div class="kpis" id="kpis"></div>
@@ -209,6 +209,19 @@ later(skip,12000);
       <div class="feed-h"><span id="ofCount"></span></div>
       <div class="ofl card" id="ofList"></div>
       <p class="mb-foot">Estimated notional = contract volume × last price × 100. Aggregated daily chain activity, not individual trades or a paid real-time OPRA tape. Not investment advice.</p>
+    </div>
+    <div id="targetsPane" hidden>
+      <div class="page-h"><div class="eyebrow">Wall Street price targets</div><h1>Analyst Targets</h1><p class="credit" id="atSub">Average analyst consensus and each firm’s own price target · Yahoo Finance &amp; StockAnalysis / TipRanks</p></div>
+      <div class="of-kpis" id="atKpis"></div>
+      <div class="controls of-controls">
+        <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="atQ" type="search" placeholder="Search a ticker or company" autocomplete="off" enterkeyhint="search"></label>
+        <div class="scroller">
+          <div class="pills" id="atSort"><button data-v="up" class="on">Most upside</button><button data-v="recent">Most recent</button><button data-v="covered">Most covered</button><button data-v="az">A–Z</button></div>
+        </div>
+      </div>
+      <div class="feed-h"><span id="atCount"></span></div>
+      <div class="atgrid" id="atList"></div>
+      <p class="mb-foot">Consensus = average 12-month analyst price target. Tap a stock to see every firm’s latest individual target. Analyst targets are opinions, not predictions. Not investment advice.</p>
     </div>
   </section>
 

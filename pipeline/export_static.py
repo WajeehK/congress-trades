@@ -221,6 +221,28 @@ def main():
             prev = None
         dump(data / "econ_calendar.json", prev if prev and prev.get("items") else
              {"updated_at": None, "source": "ForexFactory economic calendar", "count": 0, "items": []})
+    try:  # Wall Street analyst price targets: consensus + each firm's latest target; never fail the build over it
+        import fetch_analyst_targets
+        at_cnt = {}
+        for r in rows:
+            t = (r["ticker"] or "").upper().replace("/", "-")
+            if r["chamber"] in ("House", "Senate", "Executive", "Insider") and re.fullmatch(r"[A-Z][A-Z.\-]{0,5}", t):
+                at_cnt[t] = at_cnt.get(t, 0) + 1
+        at_top = sorted(at_cnt, key=lambda t: -at_cnt[t])[:40]
+        at = fetch_analyst_targets.build(at_top)
+        dump(data / "analyst_targets.json", at)
+        print(f"analyst targets: {at['count']} tickers, {at['firm_targets']} firm targets")
+    except Exception as e:
+        print(f"analyst targets skipped: {e}")
+        prev = None
+        try:  # keep the last published targets if the sources are temporarily unreachable
+            import urllib.request
+            with urllib.request.urlopen("https://wajeehk.github.io/congress-trades/data/analyst_targets.json", timeout=10) as r:
+                prev = json.loads(r.read())
+        except Exception:
+            prev = None
+        dump(data / "analyst_targets.json", prev if prev and prev.get("items") else
+             {"updated_at": None, "source": "Yahoo Finance and StockAnalysis.com", "count": 0, "items": []})
     try:  # earnings dates for the tags on trades made shortly before a report
         cal = earnings.refresh(app.meta_get, app.meta_set)
         dump(data / "earnings.json", earnings.build(cal, {(r["ticker"] or "").upper().replace("-", ".") for r in rows if r["ticker"]}))

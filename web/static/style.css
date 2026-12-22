@@ -49,6 +49,9 @@ img{display:block}
 .mark,.brandmark{width:30px;height:30px;border-radius:10px;background:#0d0d0d;color:#fff;display:grid;place-items:center;flex:none}
 [data-theme=dark] .mark{box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .mark svg{width:19px;height:19px;stroke-width:1.8}
+.mark{position:relative;overflow:hidden;background:#000}
+.mark img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+[data-theme=dark] .mark::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);pointer-events:none}
 .mark .mk-r,.noti .ic .mk-r{stroke:var(--mark-r,#ff3b47);stroke-width:2.2}
 .wm{font-family:var(--display);font-stretch:75%;font-weight:800;font-size:17px;letter-spacing:.01em;text-transform:uppercase;line-height:1}
 .wm em{font-style:normal;color:var(--brand-ink)}

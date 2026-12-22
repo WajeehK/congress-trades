@@ -1,6 +1,6 @@
 /* The Insider House service worker (build __BUILD__).
    App shell: cache-first, refreshed per build. Data JSON: network-first with offline fallback. */
-const SHELL = 'ct-shell-g14-__BUILD__';  // g14: analyst targets; g13: spring sheet + drag dismiss, view transitions, skeletons, number animations
+const SHELL = 'ct-shell-g15-__BUILD__';  // g15: Trades segmented sub-tabs; g14: analyst targets; g13: spring sheet + drag dismiss, view transitions, skeletons, number animations
 const DATA = 'ct-data';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './static/style.css?v=__BUILD__', './static/search.js?v=__BUILD__', './static/data.js?v=__BUILD__',
   './static/app.js?v=__BUILD__', './static/glass/glass.js?v=__BUILD__', './static/glass/glass.css?v=__BUILD__', './static/icon-192.png', './static/icon-512.png', './static/apple-touch-icon.png?v=__BUILD__', './static/favicon.svg?v=__BUILD__', './static/img/trump.jpg', './static/img/people/photos.js?v=__BUILD__', './static/img/avatars.js?v=__BUILD__', './static/logos/logos.js?v=__BUILD__', './static/badge-96.png'];

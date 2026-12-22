@@ -1047,3 +1047,23 @@ button.ofrow{width:100%;background:none;border-top:0;border-left:0;border-right:
 .at-pill{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 11px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--card);font-size:12.5px;color:var(--ink2);cursor:pointer}
 .at-pill b{color:var(--brand-ink);font-weight:650}
 @media (max-width:420px){.atf{grid-template-columns:minmax(0,1fr) auto}.atf-b{grid-column:1;flex-direction:row;align-items:center;justify-content:flex-start}.atf-r2{grid-column:2;grid-row:1 / span 2}}
+
+/* ---------- Trades sub-tab switcher: full-width segmented glass control ---------- */
+#tradeMode.of-mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%;padding:4px;margin:4px 0 20px;border-radius:16px;
+  background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(255,255,255,.5));backdrop-filter:blur(18px) saturate(1.7);-webkit-backdrop-filter:blur(18px) saturate(1.7);
+  border:1px solid rgba(16,16,14,.10);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(20,16,10,.05)}
+#tradeMode.of-mode button{height:auto;min-height:42px;padding:0 6px;display:flex;align-items:center;justify-content:center;min-width:0;
+  font-family:var(--font);font-size:14px;font-weight:600;letter-spacing:0;color:var(--ink2);white-space:nowrap;border-radius:12px;
+  -webkit-tap-highlight-color:transparent;transition:color .18s,background .18s,box-shadow .18s}
+#tradeMode.of-mode button:hover{color:var(--ink)}
+#tradeMode.of-mode button.on{color:#fff;background:linear-gradient(180deg,#c8171f,#a30f17);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(179,18,27,.9),0 4px 14px -6px rgba(179,18,27,.55)}
+#tradeMode.of-mode button.on::after{content:none}
+#tradeMode.of-mode button:focus-visible{outline:2px solid var(--brand-ring);outline-offset:1px}
+[data-theme=dark] #tradeMode.of-mode{background:linear-gradient(180deg,rgba(40,40,42,.62),rgba(22,22,24,.52));border-color:rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.6)}
+[data-theme=dark] #tradeMode.of-mode button{color:#c9c6bf}
+[data-theme=dark] #tradeMode.of-mode button:hover{color:#fff}
+[data-theme=dark] #tradeMode.of-mode button.on{color:#fff;background:linear-gradient(180deg,rgba(255,74,85,.34),rgba(224,36,47,.22));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,74,85,.55),0 6px 18px -6px rgba(255,40,50,.5)}
+@media (max-width:360px){#tradeMode.of-mode button{font-size:12.5px;padding:0 3px}}

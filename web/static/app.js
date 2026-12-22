@@ -1714,6 +1714,53 @@ async function renderHomeFlow() {
 (() => {
   const m = $('#tradeMode'); if (!m) return;
   m.onclick = e => { const b = e.target.closest('button'); if (!b) return; const h = b.dataset.v === 'flow' ? '#trades:flow' : b.dataset.v === 'targets' ? '#trades:targets' : '#trades'; if (location.hash !== h) location.hash = h; else ofMode(b.dataset.v); };
+  // Drag-to-slide the frosted thumb (iOS segmented-control style). Quick taps fall through to the click handler above.
+  const MODES = ['trades', 'flow', 'targets'];
+  const go = v => { const h = v === 'flow' ? '#trades:flow' : v === 'targets' ? '#trades:targets' : '#trades'; if (location.hash !== h) location.hash = h; else ofMode(v); };
+  let d = null, suppressUntil = 0;
+  const slotPos = x => {  // fractional slot 0..2 under the pointer, with a light rubber-band past the ends
+    const r = m.getBoundingClientRect(), cs = getComputedStyle(m);
+    const padL = parseFloat(cs.paddingLeft) || 3, padR = parseFloat(cs.paddingRight) || 3, bl = parseFloat(cs.borderLeftWidth) || 0, br = parseFloat(cs.borderRightWidth) || 0;
+    const inner = r.width - bl - br - padL - padR, seg = inner / 3 || 1;
+    let p = (x - (r.left + bl + padL)) / seg - 0.5;
+    if (p < 0) p = Math.max(-0.12, p * 0.25); else if (p > 2) p = Math.min(2.12, 2 + (p - 2) * 0.25);
+    return p;
+  };
+  const liveOn = p => { const i = Math.max(0, Math.min(2, Math.round(p))); $$('#tradeMode button').forEach((b, k) => b.classList.toggle('on', k === i)); };
+  m.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    d = {id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, moved: false};
+  });
+  m.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+    if (!d.on) {
+      if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { d = null; return; }  // vertical scroll: leave it alone
+      if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(dy)) return;
+      d.on = true;
+      try { m.setPointerCapture(e.pointerId); } catch (_) {}
+      m.classList.add('dragging');
+    }
+    if (e.cancelable) e.preventDefault();
+    const p = slotPos(e.clientX);
+    m.style.setProperty('--idx', p.toFixed(4));
+    liveOn(p);
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const was = d.on; d = null;
+    if (!was) return;
+    try { if (m.hasPointerCapture(e.pointerId)) m.releasePointerCapture(e.pointerId); } catch (_) {}
+    suppressUntil = performance.now() + 450;
+    const cur = parseFloat(m.style.getPropertyValue('--idx'));
+    const i = Math.max(0, Math.min(2, Math.round(Number.isFinite(cur) ? cur : 0)));
+    m.classList.remove('dragging');  // re-enables the spring transition so the thumb settles into its slot
+    go(MODES[i]);
+  };
+  m.addEventListener('pointerup', end);
+  m.addEventListener('pointercancel', end);
+  m.addEventListener('click', e => { if (performance.now() < suppressUntil) { suppressUntil = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  m.addEventListener('dragstart', e => e.preventDefault());
   $('#ofSide').onclick = e => { const b = e.target.closest('button'); if (!b) return; OF.side = b.dataset.v; $$('#ofSide button').forEach(x => x.classList.toggle('on', x === b)); renderFlow(); };
   $('#ofCong').onclick = () => { OF.cong = !OF.cong; $('#ofCong').classList.toggle('on', OF.cong); $('#ofCong').setAttribute('aria-pressed', OF.cong); renderFlow(); };
   $('#ofQ').oninput = e => { OF.q = e.target.value.trim(); renderFlow(); };

@@ -1688,6 +1688,7 @@ function ofMode(flow) {
   if (!tp || !fp) return;
   tp.hidden = mode !== 'trades'; fp.hidden = mode !== 'flow'; if (ap) ap.hidden = mode !== 'targets';
   $$('#tradeMode button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+  const tm = $('#tradeMode'); if (tm) tm.style.setProperty('--idx', String(Math.max(0, ['trades', 'flow', 'targets'].indexOf(mode))));
   if (mode === 'flow') renderFlow();
   if (mode === 'targets') renderTargets();
 }

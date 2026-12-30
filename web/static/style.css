@@ -1078,3 +1078,57 @@ button.ofrow{width:100%;background:none;border-top:0;border-left:0;border-right:
   box-shadow:0 2px 6px rgba(0,0,0,.16),0 1px 1px rgba(0,0,0,.05)}
 [data-theme=dark] #tradeMode.of-mode.dragging .seg-thumb{background:rgba(255,255,255,.2)}
 @media (prefers-reduced-motion:reduce){#tradeMode.of-mode .seg-thumb{transition:none}}
+
+/* Cheif Analysis Officer's Recommendations */
+.cao{position:relative;z-index:1;margin:0 0 var(--s4);min-width:0}
+.cao-head{padding:0 0 var(--s3);border-bottom:1px solid var(--rule)}
+.cao-head h2{font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.05;letter-spacing:-.01em;overflow-wrap:anywhere}
+.cao-sub{font-size:12.5px;line-height:1.45;color:var(--mute);margin-top:8px}
+.cao-report{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;min-height:40px;padding:8px 16px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:500;line-height:1.2}
+.cao-label{font-family:var(--mono);font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin:var(--s3) 0 var(--s2)}
+.cao-rail{display:grid;grid-auto-flow:column;grid-auto-columns:132px;gap:8px;list-style:none;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding:1px 1px 10px;overscroll-behavior-x:contain;max-width:100%}
+.cao-rail::-webkit-scrollbar{display:none}
+.cao-rail li{scroll-snap-align:start;min-width:0}
+.cao-chip{display:flex;flex-direction:column;justify-content:center;gap:3px;height:100%;min-width:0;min-height:62px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--card);line-height:1.3}
+.cao-chip:hover{border-color:var(--line2);background:var(--card2)}
+.cao-chip:focus-visible,.cao-report:focus-visible,.cao-all summary:focus-visible{outline:2px solid var(--brand-ui);outline-offset:2px}
+.cao-top{background:var(--brand-soft);border-color:var(--brand-ring)}
+.cao-tk{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:14px;font-weight:600;line-height:1.3}
+.cao-rank{font-size:11px;color:var(--brand-ink);font-weight:600}
+.cao-name{font-size:11.5px;line-height:1.3;color:var(--ink2);overflow-wrap:anywhere}
+.cao-all{border-bottom:1px solid var(--line)}
+.cao-all summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;cursor:pointer;font-size:13.5px;font-weight:500;list-style:none}
+.cao-all summary::-webkit-details-marker{display:none}
+.cao-hide,.cao-all[open] .cao-show{display:none}
+.cao-all[open] .cao-hide{display:inline}
+.cao-chev{color:var(--brand-ink);font-size:18px}
+.cao-all[open] .cao-chev{transform:rotate(45deg)}
+.cao-theme{margin:var(--s4) 0}
+.cao-theme h4{font-family:var(--serif);font-size:21px;font-weight:400;line-height:1.15;margin-bottom:8px}
+.cao-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cao-analysis{margin-top:var(--s3);padding:16px;overflow-wrap:anywhere}
+.cao-analysis>.cao-sub{margin:0 0 12px}
+.cao-facts{display:grid;grid-template-columns:1fr;gap:0;margin:0}
+.cao-facts>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45}
+.cao-facts dt{color:var(--mute)}
+.cao-facts dd{margin:0;font-weight:500}
+.cao-block{margin-top:18px;font-size:14px;line-height:1.55;color:var(--ink2)}
+.cao-block h3{font-size:14px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.cao-block ul{padding-left:19px}
+.cao-block li+li{margin-top:6px}
+.cao-estimate{margin-top:18px;padding:0 14px 4px;background:var(--card2);border-radius:var(--r-md)}
+.cao-estimate .cao-block{margin:0;padding-top:14px;padding-bottom:8px}
+.cao-estimate .cao-facts>div:last-child{border-bottom:0}
+.cao-links{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-top:8px}
+.cao-links .more-link{margin:12px 0 0}
+@media (min-width:861px){
+ .cao-head{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:20px}
+ .cao-head h2,.cao-head .cao-sub{grid-column:1}
+ .cao-head .cao-report{grid-column:2;grid-row:1/3;margin:0}
+ .cao-rail{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-columns:auto;overflow:visible}
+ .cao-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .cao-analysis{padding:20px}
+ .cao-facts{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+ .cao-cases{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+}
+@media (max-width:860px){.cao-head h2{font-size:28px}}

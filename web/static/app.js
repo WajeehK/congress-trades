@@ -1144,7 +1144,7 @@ async function openStock(tk) {
     <div class="st-head">${logo(tk)}<div><h1>${esc(tk)}</h1><div class="mute" id="stName">Loading…</div></div></div><div class="sk-card" style="height:260px;margin-top:16px"></div>`;
   let s, d;
   try { [s, d] = await Promise.all([api('/api/stock?ticker=' + enc), api(`/api/trades?ticker=${enc}&limit=2000`)]); }
-  catch (e) { el.innerHTML += empty('Could not load', esc(String(e.message || e))); return; }
+  catch (e) { el.innerHTML += empty('Could not load', esc(String(e.message || e))); if (ST.t === tk && CAO_TICKERS.has(tk)) { el.insertAdjacentHTML('beforeend', '<section class="cao-detail" id="stCao"></section>'); fillCao($('#stCao'), tk); } return; }
   if (ST.t !== tk) return;
   d.trades.forEach(t => trades.set(t.uid, t));
   ST.s = s; ST.rows = d.trades; ST.total = d.total; ST.pts = [];
@@ -1203,6 +1203,62 @@ function setWatch(tk, on) {
   store.set('watch', w); pushRefresh(true);
   toast(on ? `Watching ${tk}` : `Removed ${tk} from watchlist`);
 }
+/* ============ Cheif Analysis Officer's Analysis ============ */
+const CAO_TICKERS = new Set(["IESC","POWL","VICR","STRL","NVT","ERO","HBM","MP","USAR","CRML","PEGA","PATH","DRS","CW","KGC","AGI","TER","CGNX","TEM","CRSP","ENS","ESI","BWXT","CCJ","INFY","MMYT","PODD","GMED","XYL","WMS","FSLR","NXT","AMSC","GFUZ","AAF.L","VEON"]);
+let caoData = null;
+function loadCao() {
+  if (!caoData) {
+    const src = document.querySelector('script[src^="static/app.js"]');
+    const v = src ? new URL(src.src, location.href).search : '';
+    caoData = fetch('./static/cao-recommendations.json' + v, {cache:'no-cache'}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => (caoData = d)).catch(() => { caoData = null; return null; });
+  }
+  return Promise.resolve(caoData);
+}
+function caoHtml(d, tk) {
+  const s = d && Object.prototype.hasOwnProperty.call(d.stocks, tk) ? d.stocks[tk] : null;
+  if (!s) return '';
+  const t = d.themes.find(x => x.id === s.themeId) || {};
+  const has = v => v !== undefined && v !== null && v !== '';
+  const row = (label, value) => has(value) ? '<div><dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd></div>' : '';
+  const block = (label, value) => has(value) ? '<div class="cao-block"><h3>' + esc(label) + '</h3>' +
+    (Array.isArray(value) ? '<ul>' + value.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p>' + esc(value) + '</p>') + '</div>' : '';
+  return '<div class="sec-h"><h2>Cheif Analysis Officer\'s Analysis</h2></div>' +
+    '<div class="card cao-analysis">' +
+    '<p class="cao-sub">' + esc(s.name + ' (' + s.ticker + (s.exchange ? ' · ' + s.exchange : '') + ')') + ' · Report prices from ' + esc(d.asOf) + '</p>' +
+    '<dl class="cao-facts">' +
+    row('Theme', t.title || s.themeName) + row('Time horizon', s.horizon) +
+    row('Risk-adjusted rank', s.topRank ? '#' + s.topRank + ' of the top 10' : '') +
+    row('Risk rating', s.risk) +
+    row('Price (' + d.asOf + ')', has(s.price) ? s.price + (has(s.pctBelowHigh) ? ' (' + s.pctBelowHigh + ' vs 52w high ' + s.high52 + ')' : '') : '') +
+    row('Market cap', s.marketCap) +
+    row('Revenue & YoY growth', has(s.revenue) ? s.revenue + ' (' + s.revGrowth + ' YoY)' : '') +
+    row('Profit & net margin', has(s.netIncome) ? s.netIncome + ' (' + s.profitMargin + ')' : '') +
+    row('Valuation', s.valuation || s.valuationShort) +
+    row('Balance sheet', s.cashVsDebt) + row('Free cash flow (TTM)', s.fcf) + '</dl>' +
+    block('What it does', s.whatItDoes) + block('Future projects & upcoming catalysts', s.catalysts) +
+    '<div class="cao-cases"><div>' + block('Why it could rise a lot', s.whyItCouldRise && s.whyItCouldRise.length ? s.whyItCouldRise : '') + '</div>' +
+    '<div>' + block('Main risks', s.risks && s.risks.length ? s.risks : '') + '</div></div>' +
+    '<div class="cao-estimate">' + block('Simple worked example (my own estimate)', s.estNote) +
+    '<dl class="cao-facts">' + row('Recorded estimate range (low–high)', has(s.estLow) && has(s.estHigh) ? '£' + s.estLow + '–£' + s.estHigh : '') +
+    row('Midpoint estimate', has(s.estMid) ? '£' + s.estMid : '') + '</dl></div>' +
+    block('Theme outlook' + (t.horizon ? ' · expected boom window: ' + t.horizon : ''), t.intro) +
+    '<div class="cao-links"><a class="cao-report" href="' + esc(d.report) + '" target="_blank" rel="noopener noreferrer">Open full report <span aria-hidden="true">↗</span></a>' +
+    (s.url ? '<a class="more-link" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">Research on StockAnalysis</a>' : '') + '</div>' +
+    '</div>';
+}
+function fillCao(box, tk) {
+  if (!box) return;
+  const put = d => {
+    if (!box.isConnected || ST.t !== tk || !d) return;
+    if (!box.firstChild) box.innerHTML = caoHtml(d, tk);
+    const s = d.stocks[tk], n = $('#v-stock .st-t .mute');
+    if (s && n && !n.textContent.trim()) n.textContent = s.name;
+  };
+  if (caoData && typeof caoData.then !== 'function') put(caoData);
+  else loadCao().then(put);
+}
+
 function renderStock() {
   const s = ST.s, tk = ST.t, R = ST.rows, t0 = R[0] || {};
   const name = t0.company || cleanAsset(t0) || '', P = stRange(), cur = t0.cur_price ?? (ST.pts.length ? ST.pts[ST.pts.length - 1][1] : null);
@@ -1233,13 +1289,14 @@ function renderStock() {
     <div class="sec-h"><h2>Recent trades</h2><small class="mute">${num(ST.total)}</small></div>
     <div class="card tlist" id="stTrades">${R.slice(0, ST.shown).map(t => tradeRow(t)).join('') || empty('No trades', '')}</div>
     ${R.length > ST.shown ? `<button class="viewall more-btn" id="stMore">See more trades</button>` : ''}
-    <p class="fine">Prices are Yahoo Finance daily closes. Dots are politicians' trades by trade date at the estimated price; holdings are estimates rebuilt from disclosed ranges.</p>`;
+    ${CAO_TICKERS.has(tk) ? '<section class="cao-detail" id="stCao"></section>' : ''}<p class="fine">Prices are Yahoo Finance daily closes. Dots are politicians' trades by trade date at the estimated price; holdings are estimates rebuilt from disclosed ranges.</p>`;
   const draw = () => { const el = $('#stChart'); if (el) el.innerHTML = stockChart(Math.max(280, el.clientWidth)); };
   draw();
   $('#stChart').onclick = e => { const c = e.target.closest('[data-mk]'); if (c) stockPop(+c.dataset.mk); };
   $$('#stRange button').forEach(b => b.onclick = () => { ST.range = b.dataset.v; renderStock(); });
   if ($('#stMore')) $('#stMore').onclick = () => { ST.shown += 30; renderStock(); };
   $('#stStar').onclick = () => { setWatch(tk, !watching().includes(tk)); renderStock(); };
+  if (CAO_TICKERS.has(tk)) fillCao($('#stCao'), tk);
 }
 addEventListener('resize', () => { if (route.cur === 'stock' && ST.s && $('#stChart')) $('#stChart').innerHTML = stockChart(Math.max(280, $('#stChart').clientWidth)); });
 

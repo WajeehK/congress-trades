@@ -598,6 +598,7 @@ async function loadToday() {
   } catch (e) { el.hidden = true; }
 }
 async function loadHome() {
+  loadCaoHome();
   loadIntro();
   if (!loadToday.done) { loadToday.done = true; loadToday(); }
   if (!MB.loaded) loadMostBought();
@@ -1258,6 +1259,39 @@ function fillCao(box, tk) {
   if (caoData && typeof caoData.then !== 'function') put(caoData);
   else loadCao().then(put);
 }
+
+function caoRow(s, n) {
+  const mid = s.estMid != null ? '£' + esc(s.estMid) : '';
+  return '<button type="button" class="mbrow" data-tick="' + esc(s.ticker) + '"><span class="rk">' + String(n).padStart(2, '0') + '</span>' + logo(s.ticker, '', '', s.name || '') +
+    '<div class="mbmid"><div class="tk">' + esc(s.ticker) + '</div><div class="nm">' + esc(s.name || '') + '</div></div>' +
+    '<div class="r"><div class="val">' + mid + '</div><div class="g mute">' + (mid ? '3Y est.' : esc(s.risk || '')) + '</div></div>' +
+    '<div class="mbwho"><span>' + esc(s.themeName || '') + '</span></div></button>';
+}
+async function loadCaoHome() {
+  const list = $('#caoList');
+  if (list.dataset.loaded) return;
+  const d = await loadCao();
+  if (!d) { list.innerHTML = empty('Could not load', 'The report could not be loaded. Try again later.'); return; }
+  const stocks = Object.values(d.stocks);
+  const ranked = stocks.filter(s => s.topRank).sort((a, b) => a.topRank - b.topRank);
+  const ordered = ranked.concat(stocks.filter(s => !s.topRank));
+  const rank = new Map(ordered.map((s, i) => [s.ticker, i + 1]));
+  const top = ranked.slice(0, 5), topSet = new Set(top.map(s => s.ticker));
+  list.innerHTML = top.map(s => caoRow(s, rank.get(s.ticker))).join('');
+  $('#caoAll').innerHTML = d.themes.map(t => {
+    const rest = ordered.filter(s => s.themeId === t.id && !topSet.has(s.ticker));
+    if (!rest.length) return '';
+    return '<div class="cao-group"><h3 class="mb-sub">' + esc(t.title) + '</h3><div class="tlist card mblist">' +
+      rest.map(s => caoRow(s, rank.get(s.ticker))).join('') + '</div></div>';
+  }).join('');
+  list.dataset.loaded = '1';
+}
+$('#caoMore').onclick = () => {
+  const all = $('#caoAll'), open = all.hidden;
+  all.hidden = !open;
+  $('#caoMore').textContent = open ? 'Show top 5' : 'See all 36 picks';
+  $('#caoMore').setAttribute('aria-expanded', String(open));
+};
 
 function renderStock() {
   const s = ST.s, tk = ST.t, R = ST.rows, t0 = R[0] || {};
